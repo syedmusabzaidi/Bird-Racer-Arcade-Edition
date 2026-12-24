@@ -1,0 +1,12 @@
+/build/
+/dist/
+/Releases/
+*.log
+
+settings.cfg
+settings.cfg.ghost26-*
+settings.cfg.ghost27-*
+road-settings.cfg
+road-settings.cfg.roadghost1-*
+
+/assets/audio/*.mp3
