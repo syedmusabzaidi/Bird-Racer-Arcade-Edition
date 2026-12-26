@@ -17,7 +17,7 @@ Start dist/BirdRacerV2.exe with the assets folder beside it. Cars follow the hil
 | Glider | Streamliner | Highest top speed | Slowest turns |
 | Chunk | Tanker truck | Largest boost tank | Slow recharge |
 
-**This game is made by Sakhi, Ayaan Imran and Kashan.** | [Project credits](AUTHORS.md)
+**This game is made by Syed Musab.** | [Project credits](AUTHORS.md)
 
 On Windows x64, extract the whole archive to a writable folder and open `dist/BirdRacerV2.exe`. The game generates the scenery, cars, bird models, and sound effects at runtime.
 

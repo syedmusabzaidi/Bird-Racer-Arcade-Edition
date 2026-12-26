@@ -1,4 +1,4 @@
-// This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
+// This game is made by Syed Musab. | MIT License
 #include "AI.hpp"
 #include "Roster.hpp"
 #include <raymath.h>

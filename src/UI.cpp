@@ -1,4 +1,4 @@
-// This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
+// This game is made by Syed Musab. | MIT License
 #include "Theme.hpp"
 #include "UI.hpp"
 #include "Roster.hpp"

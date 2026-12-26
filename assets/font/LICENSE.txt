@@ -4,7 +4,7 @@ Original bitmap typeface for Bird Racer. Released under the MIT License.
 
 MIT License
 
-Copyright (c) 2026 Sakhi, Ayaan Imran and Kashan
+Copyright (c) 2026 Syed Musab
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -1,4 +1,4 @@
-// This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
+// This game is made by Syed Musab. | MIT License
 #pragma once
 
 #include "AI.hpp"

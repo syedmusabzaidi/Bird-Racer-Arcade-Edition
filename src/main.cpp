@@ -1,9 +1,9 @@
-// This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
+// This game is made by Syed Musab. | MIT License
 #include "Game.hpp"
 
 int main() {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
-    InitWindow(1280, 720, "BIRD RACER  -  VERSION " BIRD_VERSION "  -  This game is made by Sakhi, Ayaan Imran and Kashan.");
+    InitWindow(1280, 720, "BIRD RACER  -  VERSION " BIRD_VERSION "  -  This game is made by Syed Musab.");
     if (!IsWindowReady()) return 1;
     SetWindowMinSize(640,360);
     SetExitKey(KEY_NULL);

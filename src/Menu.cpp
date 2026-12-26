@@ -1,4 +1,4 @@
-// This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
+// This game is made by Syed Musab. | MIT License
 #include "Theme.hpp"
 #include "Game.hpp"
 #include "Credits.hpp"
@@ -221,7 +221,7 @@ void Game::menu(float dt) {
         }
         if (cursor != old) audio.play(Cue::Hover);
         neon::text("W / S   Navigate      Enter / A   Select",82,645,18,muted);
-        neon::text("This game is made by Sakhi, Ayaan Imran and Kashan.",82,680,21,WHITE);
+        neon::text("This game is made by Syed Musab.",82,680,21,WHITE);
         if (select && !escape) {
             if (cursor == 3) { quit = true; return; }
             Screen pages[]{Screen::MODE_SELECT,Screen::SETTINGS,Screen::CREDITS};

@@ -1,9 +1,9 @@
-// This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
+// This game is made by Syed Musab. | MIT License
 #pragma once
 
 inline constexpr const char* credits[] = {
     "BIRD RACER",
-    "This game is made by Sakhi, Ayaan Imran and Kashan.",
+    "This game is made by Syed Musab.",
     "",
     "The first lap",
     "We started with Blizzard in a snowplow.",
