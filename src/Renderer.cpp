@@ -1,5 +1,5 @@
 // This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
-#include "Comic.hpp"
+#include "Theme.hpp"
 #include "Renderer.hpp"
 #include "Roster.hpp"
 #include "Climate.hpp"
@@ -689,6 +689,204 @@ void road(const Track& track,float distance) {
     }
 }
 
+enum class Hoop { Ring, Cluster, Gate };
+
+// Regular rings are round portals, combo rings are spiked gold stars and
+// checkpoints are tall square arches, so the three never look alike.
+void hoop(Vector3 center, Vector3 right, float radius, Color color, int segments, Hoop kind) {
+    float time=float(GetTime());
+    Vector3 towards=Vector3Normalize(Vector3CrossProduct(right,up));
+    auto local=[&](float x,float y,float z=0) {
+        auto v=Vector3Add(center,Vector3Scale(right,x));
+        v=Vector3Add(v,Vector3Scale(towards,z));
+        v.y+=y;
+        return v;
+    };
+    auto polar=[&](float a,float r,float z=0) { return local(r*std::cos(a),r*std::sin(a),z); };
+    auto rod=[](Vector3 a,Vector3 b,float thick,Color c,int sides=6) { DrawCylinderEx(a,b,thick,thick,sides,c); };
+    bool near=segments>=32;
+    if (kind==Hoop::Gate) {
+        float top=6.4f;
+        for (float side : {-radius,radius}) {
+            rod(local(side,-1.6f),local(side,top),.42f,{24,30,62,255},8);
+            for (int i=0;i<4;++i) rod(local(side,i*1.7f-.6f),local(side,i*1.7f),.5f,color,8);
+            DrawSphereEx(local(side,top+.55f),.65f,6,8,WHITE);
+        }
+        rod(local(-radius,top),local(radius,top),.3f,color);
+        rod(local(-radius,top-1.5f),local(radius,top-1.5f),.3f,color);
+        int cells=near ? 14 : 8;
+        float cell=2*radius/cells;
+        for (int i=0;i<cells;++i)
+            rod(local(-radius+i*cell,top-.75f),local(-radius+(i+1)*cell,top-.75f),.55f,
+                i%2 ? Color{24,30,62,255} : WHITE,4);
+        if (near) for (int i=-1;i<=1;++i) {
+            float drop=.35f*std::sin(time*5+i);
+            auto tip=local(i*3.f,top-2.9f+drop);
+            rod(local(i*3.f-.9f,top-2+drop),tip,.16f,color);
+            rod(local(i*3.f+.9f,top-2+drop),tip,.16f,color);
+        }
+        return;
+    }
+    bool cluster=kind==Hoop::Cluster;
+    Color main=cluster ? Color{255,196,36,255} : color;
+    Color core=cluster ? Color{255,250,220,255} : Color{245,252,255,255};
+    float step=2*PI/segments;
+    for (int i=0;i<segments;++i) {
+        float a=i*step, b=(i+1)*step;
+        rod(polar(a,radius),polar(b,radius),.27f,main,near ? 8 : 5);
+        rod(polar(a,radius*.89f),polar(b,radius*.89f),.07f,core,4);
+    }
+    if (cluster) {
+        for (int i=0;i<12;++i) {
+            float a=i*PI/6+time*.6f;
+            DrawCylinderEx(polar(a,radius+.15f),polar(a,radius+(i%2 ? .9f : 1.75f)),.34f,0,5,i%2 ? core : main);
+        }
+        for (int i=0;i<(near ? segments/2 : 6);++i) {
+            int n=near ? segments/2 : 6;
+            rod(polar(i*2*PI/n,radius*.76f),polar((i+.55f)*2*PI/n,radius*.76f),.09f,{255,120,40,255},4);
+        }
+        return;
+    }
+    // Three comets circle the ring, with four jewels fixed on the compass points.
+    for (int i=0;i<3;++i) {
+        float a=time*2.2f+i*2*PI/3;
+        DrawSphereEx(polar(a,radius),.5f,5,7,WHITE);
+        if (near) for (int j=1;j<=5;++j)
+            rod(polar(a-j*.1f,radius+.5f),polar(a-(j-1)*.1f,radius+.5f),.16f-j*.025f,main,4);
+    }
+    for (int i=0;i<4;++i) {
+        auto gem=polar(i*PI/2,radius);
+        DrawCylinderEx(gem,polar(i*PI/2,radius+.95f),.46f,0,4,main);
+        DrawCylinderEx(gem,polar(i*PI/2,radius-.7f),.46f,0,4,core);
+    }
+}
+
+// Draws a filled, slightly thick 2D outline (fan from the first point) facing the driver.
+void slab(Vector3 c,Vector3 x,Vector3 z,const Vector2* points,int count,float depth,Color face) {
+    auto at=[&](int i,float d) {
+        auto v=Vector3Add(c,Vector3Scale(x,points[i].x));
+        v=Vector3Add(v,Vector3Scale(z,d));
+        v.y+=points[i].y;
+        return v;
+    };
+    auto tri=[](Vector3 a,Vector3 b,Vector3 d,Color color) { DrawTriangle3D(a,b,d,color); DrawTriangle3D(a,d,b,color); };
+    for (float d : {-depth,depth})
+        for (int i=1;i<count;++i) tri(at(0,d),at(i,d),at(i%(count-1)+1,d),face);
+    Color side=ColorBrightness(face,-.4f);
+    for (int i=1;i<count;++i) {
+        int j=i%(count-1)+1;
+        tri(at(i,-depth),at(j,-depth),at(j,depth),side);
+        tri(at(i,-depth),at(j,depth),at(i,depth),side);
+    }
+}
+
+// Every power-up is a different object, not a recolored crate.
+void pickup(const Sample& s,const Feature& obj,bool close) {
+    float t=float(GetTime())*2.4f+obj.distance;
+    Vector3 c=s.offset(obj.side,obj.height+.22f*std::sin(t));
+    float swing=.55f*std::sin(t*.7f);
+    Vector3 x=Vector3Add(Vector3Scale(s.right,std::cos(swing)),Vector3Scale(s.tangent,std::sin(swing)));
+    Vector3 z=Vector3Normalize(Vector3CrossProduct(x,up));
+    Color color=obj.color, lit=ColorBrightness(color,.6f), deep=ColorBrightness(color,-.45f);
+    auto local=[&](float px,float py,float pz=0) {
+        auto v=Vector3Add(c,Vector3Scale(x,px));
+        v=Vector3Add(v,Vector3Scale(z,pz));
+        v.y+=py;
+        return v;
+    };
+    auto ring=[&](Vector3 a,Vector3 b,float radius,float thick,Color col) {
+        int n=close ? 24 : 12;
+        auto at=[&](int i) {
+            float q=i*2*PI/n;
+            return Vector3Add(c,Vector3Add(Vector3Scale(a,radius*std::cos(q)),Vector3Scale(b,radius*std::sin(q))));
+        };
+        for (int i=0;i<n;++i) DrawCylinderEx(at(i),at(i+1),thick,thick,5,col);
+    };
+    // Shared landing pad.
+    Vector3 floor=s.offset(obj.side,.06f);
+    DrawCylinderEx(floor,Vector3Add(floor,{0,.07f,0}),2.3f,2.3f,close ? 24 : 10,deep);
+    DrawCylinderEx(floor,Vector3Add(floor,{0,.11f,0}),1.7f,1.7f,close ? 24 : 10,color);
+    switch (obj.item) {
+    case Powerup::Shield: {
+        const Vector2 outer[]{{0,0},{-1.55f,1.4f},{0,1.85f},{1.55f,1.4f},{1.35f,-.55f},{0,-1.85f},{-1.35f,-.55f},{-1.55f,1.4f}};
+        Vector2 rim[8], core[8];
+        for (int i=0;i<8;++i) {
+            rim[i]={outer[i].x*.7f,outer[i].y*.7f};
+            core[i]={outer[i].x*.34f,outer[i].y*.34f};
+        }
+        slab(c,x,z,outer,8,.2f,color);
+        slab(c,x,z,rim,8,.27f,{16,34,82,255});
+        slab(c,x,z,core,8,.34f,lit);
+        break;
+    }
+    case Powerup::Boost: {
+        DrawCylinderEx(local(0,-.9f),local(0,.8f),.66f,.66f,12,{238,242,255,255});
+        DrawCylinderEx(local(0,.8f),local(0,1.95f),.66f,0,12,color);
+        DrawCylinderEx(local(0,-.15f),local(0,.25f),.72f,.72f,12,color);
+        DrawSphereEx(local(0,.52f,.6f),.27f,6,8,{40,80,160,255});
+        DrawSphereEx(local(0,.52f,-.6f),.27f,6,8,{40,80,160,255});
+        for (float side : {-1.f,1.f}) {
+            const Vector2 fin[]{{side*.6f,-.2f},{side*1.45f,-1.35f},{side*.55f,-.95f},{side*1.45f,-1.35f}};
+            slab(c,x,z,fin,4,.1f,{255,66,120,255});
+        }
+        float flame=.75f+.3f*std::sin(t*9);
+        DrawCylinderEx(local(0,-.9f),local(0,-.9f-flame*1.3f),.48f,0,10,{255,122,32,255});
+        DrawCylinderEx(local(0,-.9f),local(0,-.9f-flame*.8f),.26f,0,8,{255,240,140,255});
+        break;
+    }
+    case Powerup::Dirt: {
+        DrawSphereEx(local(0,0),1.15f,close ? 6 : 4,close ? 8 : 6,color);
+        for (int i=0;i<6;++i) {
+            float a=t*.8f+i*PI/3;
+            DrawSphereEx(local(1.6f*std::cos(a),.55f*std::sin(a*2),1.6f*std::sin(a)),
+                         i%2 ? .34f : .52f,4,6,i%2 ? deep : color);
+        }
+        for (int i=0;i<4;++i) {
+            float a=i*PI/2+.6f;
+            DrawCylinderEx(local(.8f*std::cos(a),.75f,.8f*std::sin(a)),
+                           local(1.35f*std::cos(a),1.7f,1.35f*std::sin(a)),.28f,.04f,5,deep);
+        }
+        break;
+    }
+    case Powerup::Magnet: {
+        int n=close ? 14 : 8;
+        for (int i=0;i<n;++i) {
+            float a=PI+i*PI/n, b=PI+(i+1)*PI/n;
+            DrawCylinderEx(local(1.05f*std::cos(a),-.2f+1.05f*std::sin(a)),
+                           local(1.05f*std::cos(b),-.2f+1.05f*std::sin(b)),.45f,.45f,8,color);
+        }
+        for (float side : {-1.05f,1.05f}) {
+            DrawCylinderEx(local(side,-.2f),local(side,.8f),.45f,.45f,8,color);
+            DrawCylinderEx(local(side,.8f),local(side,1.5f),.47f,.47f,8,{232,238,250,255});
+        }
+        for (int i=0;i<3;++i)
+            DrawCylinderEx(local(-.5f+i*.5f,1.55f+.2f*std::sin(t*6+i)),
+                           local(-.5f+i*.5f,2.05f+.2f*std::sin(t*6+i)),.08f,.08f,4,lit);
+        break;
+    }
+    case Powerup::Teleport: {
+        float a=t*1.3f;
+        Vector3 turn=Vector3Add(Vector3Scale(x,std::cos(a)),Vector3Scale(z,std::sin(a)));
+        ring(x,up,1.75f,.17f,color);
+        ring(turn,up,1.3f,.13f,lit);
+        ring(x,z,.95f,.1f,color);
+        DrawSphereEx(c,.5f+.08f*std::sin(t*5),8,10,WHITE);
+        break;
+    }
+    case Powerup::Pulse: {
+        const Vector2 top[]{{.2f,-.05f},{.55f,1.95f},{-1.05f,-.2f},{.2f,-.05f},{.55f,1.95f}};
+        const Vector2 low[]{{-.2f,.1f},{-.55f,-1.85f},{1.05f,.3f},{-.2f,.1f},{-.55f,-1.85f}};
+        slab(c,x,z,top,4,.24f,color);
+        slab(c,x,z,low,4,.24f,lit);
+        float wave=std::fmod(t*.6f,1.f);
+        ring(x,z,1.2f+wave,.09f*(1-wave)+.02f,color);
+        ring(x,z,1.2f+std::fmod(wave+.5f,1.f),.05f,lit);
+        break;
+    }
+    default: break;
+    }
+}
+
 void scenery(const Track& track, const Feature& obj, bool close) {
     Sample s = track.sample(obj.distance);
     Vector3 p = s.offset(obj.side,obj.height);
@@ -751,17 +949,7 @@ void scenery(const Track& track, const Feature& obj, bool close) {
             }
         }
     } else if (obj.kind == Kind::Pickup) {
-        float t=float(GetTime())*3+obj.distance;
-        p.y+=.08f*std::sin(t);
-        for (float sign : {-1.f,1.f}) {
-            auto tip=Vector3Add(p,{0,sign*1.85f,0});
-            DrawCylinderEx(p,tip,1.25f,.04f,close ? 10 : 5,obj.color);
-            for (int j=0;j<4;++j) {
-                float a=t+j*PI/2;
-                auto edge=Vector3Add(p,{1.48f*std::cos(a),0,1.48f*std::sin(a)});
-                DrawCylinderEx(edge,tip,.09f,.09f,5,WHITE);
-            }
-        }
+        pickup(s,obj,close);
     }
 }
 void spring(Vector3& point, Vector3& velocity, Vector3 goal, float k, float dt) {
@@ -769,28 +957,6 @@ void spring(Vector3& point, Vector3& velocity, Vector3 goal, float k, float dt) 
     Vector3 damping = Vector3Scale(velocity, 2 * k);
     velocity = Vector3Add(velocity, Vector3Scale(Vector3Subtract(force, damping), dt));
     point = Vector3Add(point, Vector3Scale(velocity, dt));
-}
-
-void hoop(Vector3 center, Vector3 right, float radius, Color color, int segments) {
-    auto point=[&](float a){
-        auto v=Vector3Add(center,Vector3Scale(right,radius*std::cos(a)));
-        v.y+=radius*std::sin(a);
-        return v;
-    };
-    float step=PI/segments;
-    Vector3 towards=Vector3Scale(Vector3CrossProduct(right,up),.2f);
-    for(float sign:{-1.f,1.f}) {
-        auto foot=Vector3Add(center,Vector3Scale(right,sign*radius));
-        DrawCylinderEx(foot,Vector3Subtract(foot,{0,1.45f,0}),.19f,.19f,6,color);
-    }
-    auto p=point(0);
-    for (int i=0;i<segments;++i) {
-        auto q=point((i+1)*step);
-        DrawCylinderEx(p,q,.165f,.165f,7,{15,28,48,255});
-        DrawCylinderEx(Vector3Add(p,towards),Vector3Add(q,towards),.115f,.115f,6,color);
-        if(i%(segments/8)==segments/16) DrawCylinderEx(p,q,.24f,.24f,6,{21,36,55,255});
-        p=q;
-    }
 }
 
 plumage::Frame frame(const Sample& s, Pose pose, float phase) {
@@ -1112,7 +1278,7 @@ void Renderer::draw(const Track& track, const Bird& bird, float alpha, const Fie
             const auto& f=*it;
             if(f.distance<distance || f.kind!=Kind::Ring) continue;
             auto goal=track.sample(f.distance);
-            hoop(goal.offset(f.side,f.height),goal.right,f.radius,f.color,24);
+            hoop(goal.offset(f.side,f.height),goal.right,f.radius,f.color,24,f.cluster ? Hoop::Cluster : Hoop::Ring);
         }
         rlDrawRenderBatchActive();
         rlEnableBackfaceCulling();
@@ -1169,7 +1335,8 @@ void Renderer::draw(const Track& track, const Bird& bird, float alpha, const Fie
         if (last->kind == Kind::Ring || last->kind == Kind::Gate) {
             Sample goal = track.sample(last->distance);
             int detail = gap < (multiplayer ? 45 : 80) ? (high && !multiplayer ? 80 : 64) : gap < 140 ? 32 : 16;
-            hoop(goal.offset(last->side,last->height),goal.right,last->radius,light(*last),detail);
+            hoop(goal.offset(last->side,last->height),goal.right,last->radius,light(*last),detail,
+                 last->kind==Kind::Gate ? Hoop::Gate : last->cluster ? Hoop::Cluster : Hoop::Ring);
         } else if ((last->kind==Kind::Pickup && gap>0) || last->kind==Kind::Finish) {
             scenery(track,*last,gap<100);
         }
@@ -1191,7 +1358,8 @@ void Renderer::draw(const Track& track, const Bird& bird, float alpha, const Fie
             float gap = std::min(track.length(),r.bird->current.distance)-distance;
             if (gap < -4 || gap > 290) continue;
             auto other=r.bird->pose(rivalAlpha);
-            if (std::abs(gap)<3.8f && std::abs(other.side-p.side)<2.7f) continue;
+            // Hide only near-total overlap; cars running alongside stay visible.
+            if (std::abs(gap)<2.2f && std::abs(other.side-p.side)<1.3f) continue;
             opponent(track,r,other,phase+i,i==active,quarter || gap>28);
             if (!r.finish && gap>2 && gap<145) {
                 auto at=track.sample(other.distance);
@@ -1242,9 +1410,9 @@ void Renderer::draw(const Track& track, const Bird& bird, float alpha, const Fie
             Vector3 center = goal.offset(it->side,it->height);
             Vector3 right = goal.right;
             Color c = it->kind == Kind::Pickup ? it->color :
-                      light(*it);
+                      it->cluster ? GOLD : light(*it);
             if (it->kind==Kind::Pickup) {
-                c.a=90;
+                c.a=120;
                 center.y+=.08f*std::sin(float(GetTime())*3+it->distance);
             }
             sheet(center,right,up,it->radius,c);
@@ -1303,7 +1471,7 @@ void Renderer::draw(const Track& track, const Bird& bird, float alpha, const Fie
         labels[used++]=tag;
         DrawRectangleRounded(tag,.45f,4,Fade(BLACK,.78f));
         auto text=TextFormat("%.0f m",gap);
-        comic::text(text,int(pt.x)-comic::width(text,15)/2,int(tag.y)+2,15,i<field->bots ? GOLD : SKYBLUE);
+        neon::text(text,int(pt.x)-neon::width(text,15)/2,int(tag.y)+2,15,i<field->bots ? GOLD : SKYBLUE);
     }
     auto item=nextFeature(track,p.distance,Kind::Pickup);
     if (item && item->distance-p.distance<39) {
@@ -1311,6 +1479,8 @@ void Renderer::draw(const Track& track, const Bird& bird, float alpha, const Fie
         pos.y+=.08f*std::sin(float(GetTime())*3+item->distance);
         if (Vector3DotProduct(Vector3Subtract(pos,view.position),facing)>0) {
             auto pt=GetWorldToScreenEx(pos,view,split ? 640 : 1280,720);
+            // The badge floats above the model so it never hides the shape.
+            pt.y-=std::clamp(1500.f/std::max(8.f,item->distance-p.distance),44.f,120.f);
             DrawCircleV(pt,22,Fade(BLACK,.9f));
             drawItem(item->item,int(pt.x),int(pt.y));
         }

@@ -1,5 +1,5 @@
 // This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
-#include "Comic.hpp"
+#include "Theme.hpp"
 #include "Game.hpp"
 #include "Roster.hpp"
 #include <raymath.h>
@@ -60,7 +60,8 @@ void Player::readKeys(bool solo) {
     }
     if (pad >= 0 && IsGamepadAvailable(pad)) {
         float x = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_X);
-        if (std::abs(x) > .15f) input.yaw = x;
+        // Rescale past the dead zone so steering starts gently instead of jumping.
+        if (std::abs(x) > .15f) input.yaw = std::copysign(std::min(1.f,(std::abs(x)-.15f)/.85f),x);
 
         brake |= IsGamepadButtonDown(pad, GAMEPAD_BUTTON_LEFT_TRIGGER_2);
         bool a = IsGamepadButtonDown(pad, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
@@ -131,7 +132,7 @@ std::string settingsPath() {
 }
 
 Game::Game(const char* configFile) {
-    comic::open();
+    neon::open();
     path = configFile ? configFile : settingsPath();
     std::ifstream file(path);
     std::string key;
@@ -194,7 +195,7 @@ void Game::toggleScreen() {
 }
 
 Game::~Game() {
-    comic::close();
+    neon::close();
     save();
     if (canvas.id) UnloadRenderTexture(canvas);
 }
@@ -236,6 +237,12 @@ void Game::enter() {
     cursor = 0;
     switch (state) {
     case Screen::HOME:
+        if (ui.cup) {
+            // A series walks through every course; give the player's choice back.
+            ui.course = firstTrack;
+            ui.cup = false;
+            save();
+        }
         audio.stopRace();
         players.clear();
         ui.selected = picks[0];
@@ -523,6 +530,11 @@ void Game::items() {
         return true;
     };
 
+    // takeHit can raise a message outside drive(), so forward it to the HUD here.
+    auto rebirth = [&](int i) {
+        if (i < count && racers[i]->species == Species::Phoenix) players[i].hud.notice("REBIRTH");
+    };
+
     for (auto& dirt : track.dirt) {
         dirt.life -= float(config::timing.step);
         for (int i = 0; i < size && dirt.life > 0; ++i) {
@@ -535,6 +547,7 @@ void Game::items() {
                 b.slow = std::max(b.slow,dirt.slow * (b.species == Species::Raven ? 1.5f : 1.f));
                 b.takeHit();
                 notice(i,"DIRT!");
+                rebirth(i);
                 if (i < count) audio.play(Cue::Collision);
             }
         }
@@ -573,6 +586,7 @@ void Game::items() {
                 rival.slow = std::max(rival.slow,b.itemTime(1.35f));
                 rival.takeHit();
                 notice(j,"PULSE HIT");
+                rebirth(j);
             }
             break;
         case Powerup::Teleport: {
@@ -730,28 +744,30 @@ void Game::cinematic() {
     }
     scene.shot(track,pose,camera,time);
     auto title=[](const char* text,int y,int size,Color color) {
-        int x=640-comic::width(text,size)/2;
-        comic::text(text,x+3,y+3,size,BLACK);
-        comic::text(text,x,y,size,color);
+        if (size>=44) neon::title(text,640,y,size,color);
+        else neon::middle(text,640,y,size,color);
     };
     if (intro || replayTick) {
-        DrawRectangleGradientV(0,460,1280,260,Fade(BLACK,0),Fade(comic::purple,.92f));
+        DrawRectangleGradientV(0,460,1280,260,Fade(BLACK,0),Fade(neon::night,.94f));
+        DrawRectangleGradientH(160,572,480,3,Fade(neon::cyan,0),neon::cyan);
+        DrawRectangleGradientH(640,572,480,3,neon::cyan,Fade(neon::pink,0));
         title(replayTick ? "Finish!" : "Your race is starting",512,50,WHITE);
         title(TextFormat("%s   /   P%d   %s",track.name(),index+1,birds[picks[index]].name),
-              580,30,comic::yellow);
+              580,30,neon::gold);
         if (replayTick) title("Enter / A   Skip replay",651,20,LIGHTGRAY);
         else if (!scene.reduced) DrawRectangle(0,0,1280,720,Fade(BLACK,std::max(0.f,1-intro/22.f)));
     } else {
         DrawRectangle(0,0,1280,720,Fade(BLACK,std::max(0.f,1-time*5)));
         int size=int(106+38*std::exp(-progress*6));
         int y=digit==1 ? 150 : 330;
-        DrawCircle(640,y,89,Fade(BLACK,.55f));
+        DrawCircle(640,y,92,Fade(neon::night,.72f));
+        DrawRing({640,float(y)},86,96,-90,-90+360*(1-progress),64,digit==1 ? neon::pink : neon::cyan);
         title(TextFormat("%d",digit),y-size/2,size,WHITE);
     }
 }
 
 void Game::drawRace(int steps, double dt) {
-    ClearBackground(comic::dark);
+    ClearBackground(neon::dark);
     if (state==Screen::RACING && (intro || replayTick || (countdown && !scene.reduced)))
         return cinematic();
     bool results = state == Screen::RESULTS;
@@ -773,7 +789,7 @@ void Game::drawRace(int steps, double dt) {
         if (!results) {
             p.hud.hud(race, float(countdown * config::timing.step));
             if (count>1 && state==Screen::RACING && showKeys && elapsed<5 && !countdown) hints(i);
-            if (p.finish) comic::text("FINISHED", count == 2 ? 216 : 530, 170, 38, WHITE);
+            if (p.finish) neon::text("FINISHED", count == 2 ? 216 : 530, 170, 38, WHITE);
         }
         if (statsVisible()) ui.debug(race, dt, steps);
         if (p.panel.id) {
@@ -792,24 +808,24 @@ void Game::drawRace(int steps, double dt) {
     }
     if (count == 2) DrawRectangle(638,0,4,720,{9,17,34,255});
     if (!results && count == 3) {
-        comic::panel({663,384,588,312},comic::plum);
-        comic::checks(700,400,12,12);
-        comic::text(track.name(), 700, 440, 38, WHITE);
+        neon::panel({663,384,588,312},neon::surface);
+        neon::accents(700,398,10,14);
+        neon::text(track.name(), 700, 440, 38, WHITE);
         for (int i = 0; i < count; ++i)
-            comic::text(TextFormat("P%d     %.0f m left", i+1,
+            neon::text(TextFormat("P%d     %.0f m left", i+1,
                      std::max(0.f, track.length()-players[i].current.distance)),
                      700, 520+45*i, 23, WHITE);
     }
     if (count==1 && state==Screen::RACING && showKeys && elapsed<5 && !countdown) hints(0);
     if (state==Screen::RACING && ui.cup) {
-        comic::panel({24,122,184,36},comic::purple);
-        comic::middle(TextFormat("ROUND %d / 10",round+1),116,130,19,comic::yellow);
+        neon::panel({24,122,184,36},neon::night);
+        neon::middle(TextFormat("ROUND %d / 10",round+1),116,130,19,neon::gold);
     }
     if (state == Screen::PAUSED) {
         ui.pause();
         if (missingPad) {
-            DrawRectangle(375,22,530,47,Fade(BLACK,.85f));
-            comic::text(TextFormat("Reconnect a gamepad for P%d",missingPad),432,34,24,YELLOW);
+            neon::panel({375,18,530,47},neon::night);
+            neon::text(TextFormat("Reconnect a gamepad for P%d",missingPad),432,34,24,YELLOW);
         }
     }
 }
@@ -842,7 +858,9 @@ void Game::frame(double dt) {
         if (state == next && !intro && !countdown && !replayTick) {
             for (int i = 0; i < count; ++i) {
                 const auto& p = players[i];
-                audio.engine(i, p.finish ? 0.f : p.speed, count);
+                // Small cars whine, heavy ones rumble. Order matches the roster.
+                constexpr float tone[]{.82f,1.18f,.88f,1.05f,1.3f,1.4f,.97f,.92f,1.1f,.74f};
+                audio.engine(i, p.finish ? 0.f : p.speed, count, tone[std::clamp(picks[i],0,9)]);
             }
         }
     }
@@ -860,7 +878,7 @@ void Game::frame(double dt) {
     float light = brightness - .5f;
     DrawRectangle(0,0,1280,720,light < 0 ? Fade(BLACK,-light*1.5f) : Fade(WHITE,light*.65f));
     fade = std::clamp(fade + float(dt)*(next == state ? -5.f : 6.f), 0.f, 1.f);
-    comic::wipe(fade*fade*(3-2*fade));
+    neon::wipe(fade*fade*(3-2*fade));
     if (canvas.id) {
         EndTextureMode();
         ClearBackground(BLACK);
@@ -983,15 +1001,17 @@ void Game::standings() {
     int order[8]{};
     std::iota(order,order+bots+1,0);
     std::stable_sort(order,order+bots+1,[&](int a,int b){return points[a]>points[b];});
-    comic::paper(640,280);
-    comic::title("CHAMPIONSHIP",640,28,60,comic::orange);
-    comic::middle("FINAL STANDINGS",640,101,24,comic::cream);
-    comic::panel({306,137,668,460},comic::plum);
+    neon::paper(640,280);
+    neon::title("CHAMPIONSHIP",640,24,62,WHITE);
+    neon::middle("FINAL STANDINGS",640,101,24,neon::frost);
+    neon::panel({306,137,668,460},neon::surface);
     for (int i=0;i<=bots;++i) {
         int id=order[i], y=154+54*i;
-        Color color=id ? WHITE : comic::yellow;
-        comic::text(TextFormat("%d    %s",i+1,id ? field.racers[id-1].name : "YOU"),360,y,29,color);
-        comic::text(TextFormat("%d pts",points[id]),785,y,29,color);
+        Color color=id ? WHITE : neon::gold;
+        DrawRectangleRounded({330,float(y-6),620,44},.4f,6,id ? Fade(neon::night,.55f) : Fade(neon::gold,.18f));
+        if(i<3) DrawCircle(942,y+16,9,i==0 ? neon::gold : i==1 ? Color{203,220,239,255} : Color{225,149,94,255});
+        neon::text(TextFormat("%d    %s",i+1,id ? field.racers[id-1].name : "YOU"),360,y,29,color);
+        neon::text(TextFormat("%d pts",points[id]),785,y,29,color);
     }
-    comic::middle("Enter / A    Return home",640,635,23,WHITE);
+    neon::middle("Enter / A    Return home",640,635,23,WHITE);
 }

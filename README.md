@@ -23,7 +23,7 @@ On Windows x64, extract the whole archive to a writable folder and open `dist/Bi
 
 If Windows SmartScreen flags the unsigned executable, verify the source first. Only for a copy you trust, choose **More info** then **Run anyway**. You can also build from source below.
 
-The included Pitlane Round bitmap font is released under the MIT license. Its files and license are in assets/font.
+The game uses Rajdhani Bold (SIL Open Font License), with the MIT-licensed Pitlane Round bitmap font as a fallback. Both licenses are in assets/font.
 
 ## Records and modes
 
@@ -87,16 +87,16 @@ Every eighth position, starting with the fifth, holds a group of two or three ri
 
 ## Powerups
 
-Each HUD has a circular slot that pulses on pickup and shows the item icon, color and name. An empty circle means no item. Drive through a rotating diamond every 168, 216 or 264 units on Easy, Medium or Hard to fill an empty slot. Press Left Shift for P1, Right Shift for P2 or X on a controller. Bots use the same items. The order is shuffled with a fixed seed per course. The symbol on a nearby diamond matches your HUD. A full slot keeps the held item.
+Each HUD has a circular slot that pulses on pickup and shows the item icon, color and name. An empty circle means no item. Drive through a floating power-up model every 168, 216 or 264 units on Easy, Medium or Hard to fill an empty slot. Press Left Shift for P1, Right Shift for P2 or X on a controller. Bots use the same items. The order is shuffled with a fixed seed per course. The symbol on a nearby pickup matches your HUD. A full slot keeps the held item.
 
-| Diamond | Item | Effect |
+| Model | Item | Effect |
 | --- | --- | --- |
-| Cyan | Shield | Blocks one collision or hostile powerup. |
-| Cream | Boost | Adds a 2.4-second burst without spending meter energy. |
-| Copper | Dirt | Drops a patch of dirt six units behind you. It slows the first racer to touch it for two seconds and expires after ten seconds. |
-| Lavender | Teleport | Swaps positions with the closest unfinished racer ahead. You keep the item if there is no target. Skipped rings count as misses. Each ring scores once, and a swap cannot let you collect an earlier powerup or launch gate again. |
-| Coral | Magnet | Pulls you toward ring centers for five seconds. |
-| Mint | Pulse | Slows opponents within 24 course units for 1.35 seconds. |
+| Blue crest | Shield | Blocks one collision or hostile powerup. |
+| Gold rocket | Boost | Adds a 2.4-second burst without spending meter energy. |
+| Brown mud rock | Dirt | Drops a patch of dirt six units behind you. It slows the first racer to touch it for two seconds and expires after ten seconds. |
+| Purple gyro rings | Teleport | Swaps positions with the closest unfinished racer ahead. You keep the item if there is no target. Skipped rings count as misses. Each ring scores once, and a swap cannot let you collect an earlier powerup or launch gate again. |
+| Red horseshoe | Magnet | Pulls you toward ring centers for five seconds. |
+| Green lightning bolt | Pulse | Slows opponents within 24 course units for 1.35 seconds. |
 
 ## Race presentation
 

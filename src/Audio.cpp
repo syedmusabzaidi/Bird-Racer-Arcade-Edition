@@ -259,7 +259,7 @@ void Audio::play(Cue cue, float pitch) {
     }
 }
 
-void Audio::engine(int index, float speed, int players) {
+void Audio::engine(int index, float speed, int players, float tone) {
     auto& voices = pools[int(Cue::Engine)].voices;
     if (!ready || index < 0 || index >= int(voices.size()) || players <= index) return;
     auto& voice = voices[index];
@@ -272,7 +272,7 @@ void Audio::engine(int index, float speed, int players) {
     float fast = std::clamp((speed-12)/60,0.f,1.f);
     voice.gain = (.17f + .21f*fast)/std::sqrt(float(players));
     SetSoundVolume(sound,sfx*voice.gain);
-    SetSoundPitch(sound,.68f + .95f*fast);
+    SetSoundPitch(sound,(.68f + .95f*fast)*tone);
     SetSoundPan(sound,players == 2 ? (index == 0 ? .75f : .25f) : .5f);
     if (!IsSoundPlaying(sound)) PlaySound(sound);
 }

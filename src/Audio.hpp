@@ -16,7 +16,7 @@ public:
     Audio& operator=(const Audio&) = delete;
 
     void play(Cue cue, float pitch = 1);
-    void engine(int index, float speed, int players);
+    void engine(int index, float speed, int players, float tone = 1);
     void setLevels(float master, float effects);
     void pause(bool paused);
     void stopRace();

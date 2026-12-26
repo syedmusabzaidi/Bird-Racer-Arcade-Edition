@@ -22,8 +22,8 @@ inline const char* itemName(Powerup item) {
 }
 
 inline Color itemColor(Powerup item) {
-    constexpr Color colors[]{GRAY,{83,243,255,255},{255,244,181,255},{210,135,81,255},
-                             {191,159,255,255},{255,91,112,255},{91,255,190,255}};
+    constexpr Color colors[]{GRAY,{58,160,255,255},{255,196,40,255},{196,128,68,255},
+                             {178,108,255,255},{255,62,84,255},{56,240,150,255}};
     return colors[int(item)];
 }
 

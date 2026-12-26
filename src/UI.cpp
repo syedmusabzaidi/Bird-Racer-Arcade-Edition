@@ -1,5 +1,5 @@
 // This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
-#include "Comic.hpp"
+#include "Theme.hpp"
 #include "UI.hpp"
 #include "Roster.hpp"
 #include "Renderer.hpp"
@@ -10,8 +10,10 @@
 #include <cctype>
 
 namespace {
-constexpr Color ink=comic::purple, panel=comic::plum, slate{113,65,139,255};
-constexpr Color accent=comic::orange, muted=comic::cream, gold=comic::yellow;
+constexpr Color ink=neon::night, panel=neon::surface, slate{58,72,132,255};
+constexpr Color accent=neon::cyan, muted=neon::mist, gold=neon::gold;
+constexpr Color courseTint[]{{64,214,190,255},{255,170,92,255},{214,156,108,255},{178,120,255,255},{120,205,255,255},
+    {96,220,104,255},{190,235,255,255},{255,88,62,255},{255,140,196,255},{255,196,84,255}};
 
 constexpr Rectangle startBox{778,526,452,68};
 constexpr Rectangle choices[]{{778,277,452,66},{778,357,452,66},{778,437,452,66}};
@@ -22,22 +24,26 @@ constexpr const char* levels[]{"EASY","MEDIUM","HARD"};
 constexpr const char* places[]{"1ST PLACE","2ND PLACE","3RD PLACE","4TH PLACE",
                                "5TH PLACE","6TH PLACE","7TH PLACE","8TH PLACE","9TH PLACE","10TH PLACE","11TH PLACE"};
 
-Rectangle mapButton(int i) { return {48+139.f*(i%5),458.f+(i<5 ? 73 : 0),130,63}; }
+// Cards are laid out in number-key order, 1 to 0.
+Rectangle mapButton(int course) {
+    int slot=(course+5)%Track::Count;
+    return {48+139.f*(slot%5),458.f+73*(slot/5),130,63};
+}
 Rectangle card(int i) { return {48 + 139.f*(i%5), 458.f+73*(i/5), 130, 63}; }
 Rectangle row(int i) { return {410, 175 + 68.0f*i, 460, 62}; }
 
 void box(Rectangle r, Color c) {
-    comic::panel(r,c);
+    neon::panel(r,c);
 }
 
 void center(const char* text, int x, int y, int size, Color c) {
-    comic::text(text, x - comic::width(text, size)/2, y, size, c);
+    neon::text(text, x - neon::width(text, size)/2, y, size, c);
 }
 
 void button(Rectangle r, const char* text, bool active) {
-    comic::panel(r, active ? accent : slate,active);
-    center(text, static_cast<int>(r.x+r.width/2), static_cast<int>(r.y+r.height/2)-11,
-           22, active ? ink : WHITE);
+    neon::panel(r, active ? accent : slate,active);
+    center(text, static_cast<int>(r.x+r.width/2), static_cast<int>(r.y+r.height/2)-12,
+           23, active ? ink : WHITE);
 }
 
 const char* clockText(double seconds) {
@@ -45,17 +51,41 @@ const char* clockText(double seconds) {
     return TextFormat("%02d:%02d.%02d", ticks/6000, ticks/100%60, ticks%100);
 }
 
+void meter(float x,float y,float w,float h,float value,Color from,Color to) {
+    DrawRectangleRounded({x,y,w,h},1,6,Fade(neon::dark,.85f));
+    float fill=w*std::clamp(value,0.f,1.f);
+    if(fill<1) return;
+    DrawRectangleRounded({x,y,std::max(fill,h),h},1,6,from);
+    DrawRectangleGradientH(int(x+h/2),int(y),int(std::max(0.f,fill-h)),int(h),from,to);
+    DrawCircleV({x+std::max(fill,h)-h/2,y+h/2},h/2,to);
+}
+
+void gauge(Vector2 c,float radius,float speed,bool fast) {
+    float value=std::clamp(speed*3.6f/320,0.f,1.f);
+    DrawCircleV(c,radius+9,Fade(neon::dark,.78f));
+    DrawRing(c,radius-9,radius,135,405,64,Fade(slate,.8f));
+    int parts=36;
+    for(int i=0;i<int(parts*value+.5f);++i) {
+        float a=135+270.f*i/parts;
+        DrawRing(c,radius-9,radius,a,a+6,3,neon::blend(accent,neon::pink,i/float(parts)));
+    }
+    DrawRing(c,radius+5,radius+7,135,405,64,Fade(fast ? neon::pink : accent,.7f));
+    int size=int(radius*.64f);
+    center(TextFormat("%.0f",speed*3.6f),int(c.x),int(c.y-size*.62f),size,fast ? gold : WHITE);
+    center("KM/H",int(c.x),int(c.y+size*.42f),int(radius*.24f),accent);
+}
+
 void italic(const char* label,int x,int y,int size,Color color,float anchor=0) {
     const float skew[]{.96f,0,0,0, -.10f,1,0,0, 0,0,1,0, x+size*.06f,float(y),0,1};
     rlPushMatrix();
     rlMultMatrixf(skew);
 
-    int start=-int(comic::width(label,size)*anchor);
-    comic::text(label,start+2,3,size,Fade(ink,color.a/300.f));
-    comic::text(label,start,0,size,color);
+    int start=-int(neon::width(label,size)*anchor);
+    neon::text(label,start+2,3,size,Fade(ink,color.a/300.f));
+    neon::text(label,start,0,size,color);
     if(size>=42) {
-        comic::text(label,start+2,0,size,color);
-        comic::text(label,start+1,-1,size,color);
+        neon::text(label,start+2,0,size,color);
+        neon::text(label,start+1,-1,size,color);
     }
     rlPopMatrix();
 }
@@ -156,7 +186,7 @@ Action UI::controls(Screen screen) {
         if (dy) difficulty = (difficulty - dy + 3) % 3;
         bool tab = IsKeyPressed(KEY_TAB);
         bool toggle = IsKeyPressed(KEY_C);
-        if (tab) dx = IsKeyDown(KEY_LEFT_SHIFT) ? -1 : 1;
+        if (tab) dx = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? -1 : 1;
         if (pressed && over(choices[0])) dx = pos.x<1035 ? -1 : 1;
         course=(course+dx+Track::Count)%Track::Count;
         for(int i=0;i<Track::Count;i++) {
@@ -229,8 +259,10 @@ void UI::select(Renderer& renderer, int player, int total, bool trial) {
         float t = float(GetTime());
         BeginTextureMode(preview);
         ClearBackground(panel);
-        DrawRectangleGradientV(0,0,1280,720,plumage::shade(b.wings,.52f),ink);
-        DrawCircleGradient(650,350,540,Fade(b.body,.34f),Fade(b.wings,0));
+        DrawRectangleGradientV(0,0,1280,720,neon::blend(ink,b.wings,.35f),neon::dark);
+        DrawCircleGradient(640,360,520,Fade(b.body,.38f),Fade(b.body,0));
+        for(int i=-12;i<=12;++i) DrawLineEx({640+i*40.f,440},{640+i*150.f,720},2,Fade(accent,.3f));
+        for(int i=0;i<6;++i) DrawRectangle(0,440+i*i*9+i*14,1280,2,Fade(accent,.25f));
         Camera3D camera{{5.f,3.25f,7.85f},{0,1,0},{0,1,0},32,CAMERA_PERSPECTIVE};
         BeginMode3D(camera);
         plumage::Frame model{{0,0,0},{1,0,0},{0,1,0},{0,0,1},t*3.2f,b.span};
@@ -255,14 +287,13 @@ void UI::select(Renderer& renderer, int player, int total, bool trial) {
         cached=(course+Track::Count*difficulty)*birdCount+selected;
     }
     if (renderer.target.id) BeginTextureMode(renderer.target);
-    comic::paper(390,265);
-    comic::panel({754,106,492,502},ink);
-    DrawRectangle(39,103,704,353,comic::dark);
-    DrawRectangle(42,106,698,341,comic::cream);
-    comic::title(player ? "PICK YOUR DRIVER" : "CHOOSE A TRACK",640,18,57,accent);
-    comic::checks(51,40,12,14);
-    if(player) comic::text(TextFormat("PLAYER %d / %d",player,total),1064,42,21,WHITE);
-    else comic::text("RACE SETUP",1060,42,22,WHITE);
+    neon::paper(390,120);
+    neon::panel({754,106,492,502},Fade(ink,.94f));
+    neon::panel({48,112,686,329},neon::dark);
+    neon::title(player ? "PICK YOUR DRIVER" : "CHOOSE A TRACK",640,20,56,WHITE);
+    neon::accents(48,44,8,16);
+    neon::panel({1042,32,204,46},ink);
+    center(player ? TextFormat("PLAYER %d / %d",player,total) : "RACE SETUP",1144,43,22,accent);
     if (preview.id) DrawTexturePro(preview.texture,{0,53,1280,-614},{48,112,686,329},{},0,WHITE);
     if (!preview.id) {
         box({48,112,686,329},panel);
@@ -273,12 +304,12 @@ void UI::select(Renderer& renderer, int player, int total, bool trial) {
             auto r=card(i);
             bool on=selected==i;
             if(on) r.y-=4;
-            comic::panel(r,on ? accent : hover==i ? slate : ink,on);
-            DrawRectangleRounded({r.x+39,r.y+12,29,8},1,6,birds[i].wings);
-            DrawRectangleRounded({r.x+70,r.y+12,21,8},1,6,birds[i].body);
+            neon::panel(r,on ? accent : hover==i ? slate : ink,on);
+            DrawRectangleRounded({r.x+34,r.y+11,38,8},1,6,birds[i].body);
+            DrawRectangleRounded({r.x+76,r.y+11,20,8},1,6,birds[i].wings);
             center(birds[i].name,int(r.x)+65,int(r.y)+28,21,on ? ink : WHITE);
         }
-        comic::title(b.name,1000,109,37,comic::cream);
+        neon::title(b.name,1000,111,38,WHITE);
         constexpr const char* cars[]{"Snowplow","Formula car","Muscle car","Rally hatchback","Go-kart",
                                      "Micro EV","Drift coupe","Hot rod","Streamliner","Tanker truck"};
         center(cars[selected],1000,152,20,accent);
@@ -287,20 +318,23 @@ void UI::select(Renderer& renderer, int player, int total, bool trial) {
         int bars[]{r.speed,r.acceleration,r.handling,r.capacity,r.drift,r.weight};
         for (int i=0; i<6; ++i) {
             int y=186+38*i;
-            comic::text(labels[i],778,y,22,muted);
-            for (int j=0; j<5; ++j)
-                DrawRectangleRounded({975.f+51*j,float(y+4),43,14},1,6,j<bars[i] ? accent : slate);
+            neon::text(labels[i],778,y,22,muted);
+            for (int j=0; j<5; ++j) {
+                Rectangle cell{975.f+51*j,float(y+4),43,14};
+                DrawRectangleRounded(cell,1,6,j<bars[i] ? neon::blend(accent,neon::pink,j/4.f) : Fade(slate,.55f));
+                if(j<bars[i]) DrawRectangleRounded({cell.x+4,cell.y+2,35,4},1,4,Fade(WHITE,.4f));
+            }
         }
-        comic::panel({775,421,448,85},panel);
-        comic::text("PERK",792,435,18,accent);
-        comic::text(b.perk,856,433,19,WHITE);
-        comic::text("FLAW",792,473,18,gold);
-        comic::text(b.flaw,856,471,19,WHITE);
+        neon::panel({775,421,448,85},panel);
+        neon::text("PERK",792,435,18,accent);
+        neon::text(b.perk,856,433,19,WHITE);
+        neon::text("FLAW",792,473,18,gold);
+        neon::text(b.flaw,856,471,19,WHITE);
         button(startBox,player==total ? "CHOOSE TRACK" : "NEXT PLAYER",true);
         center("Arrows to browse     /     Enter to confirm",753,647,20,muted);
     } else {
         DrawRectangleGradientV(48,340,686,101,Fade(ink,0),Fade(ink,.96f));
-        comic::text(best[course] ? TextFormat("BEST   %.3f s",best[course]) : "BEST   --",65,354,21,gold);
+        neon::text(best[course] ? TextFormat("BEST   %.3f s",best[course]) : "BEST   --",65,354,21,gold);
         italic(Track::names[course],65,387,38,WHITE);
         if (preview.id) italic(TextFormat("%d RINGS",rings),710,399,18,accent,1);
         for (int i=0; i<Track::Count; ++i) {
@@ -309,24 +343,25 @@ void UI::select(Renderer& renderer, int player, int total, bool trial) {
             if(on) rect.y-=4;
             box(rect,on ? accent : hover==15+i ? slate : ink);
             int x=int(rect.x), y=int(rect.y);
-            comic::text(TextFormat("%d",(i+6)%10),x+11,y+8,16,on ? ink : accent);
-            int size=20;
-            while (comic::width(Track::names[i],size)>114) --size;
-            center(Track::names[i],x+65,y+34,size,on ? ink : WHITE);
+            DrawRectangleRounded({rect.x+34,rect.y+12,rect.width-46,7},1,4,courseTint[i]);
+            neon::text(TextFormat("%d",(i+6)%10),x+14,y+6,19,on ? ink : accent);
+            int size=21;
+            while (size>10 && neon::width(Track::names[i],size)>106) --size;
+            center(Track::names[i],x+65,y+31,size,on ? ink : WHITE);
         }
         box(changeBox,hover==25 ? slate : panel);
-        comic::text("CHANGE DRIVER",798,157,17,accent);
-        comic::text(b.name,798,192,29,WHITE);
+        neon::text("CHANGE DRIVER",798,157,17,accent);
+        neon::text(b.name,798,192,29,WHITE);
         const char* labels[]{"Track","Difficulty","Countdown"};
         const char* options[]{Track::names[course],levels[difficulty],countdown ? "ON" : "OFF"};
         for (int i=0;i<3;++i) {
             auto r=choices[i];
             int y=int(r.y);
             box(r,focus==i || hover==10+i ? slate : panel);
-            comic::text(labels[i],796,y+22,19,focus==i ? accent : muted);
+            neon::text(labels[i],796,y+22,19,focus==i ? accent : muted);
             center(options[i],1070,y+22,18,WHITE);
-            comic::text("<",941,y+19,23,accent);
-            comic::text(">",1197,y+19,23,accent);
+            neon::text("<",941,y+19,23,accent);
+            neon::text(">",1197,y+19,23,accent);
         }
         button(startBox,"START RACE    [ENTER]",true);
         center("Left / Right   Track      Up / Down   Difficulty      C   Countdown",768,647,19,muted);
@@ -339,6 +374,9 @@ void UI::notice(const char* text, bool status) {
     if (label.find_first_of("abcdefghijklmnopqrstuvwxyz")==std::string::npos)
         for (size_t i=1;i<label.size();++i) label[i]=char(std::tolower(static_cast<unsigned char>(label[i])));
     auto& queue=messages[status];
+    if (!queue.empty() && queue.back().text==label) return;
+    // Keep the visible popup and the newest pending one so messages stay current.
+    if (queue.size()>=2) queue.pop_back();
     queue.push_back({label,1.5f});
 }
 
@@ -359,21 +397,23 @@ void UI::callouts(int x) const {
         float scale = 1 + .30f*std::exp(-age*9)*std::sin(age*23);
         int size = static_cast<int>((i ? 26 : 40) * scale);
         int y = 120 + 66*i - static_cast<int>(age*6);
-        while (size>14 && comic::width(m.text.c_str(),size)>(x==320 ? 264 : 564)) --size;
-        int w=comic::width(m.text.c_str(),size)+42;
+        while (size>14 && neon::width(m.text.c_str(),size)>(x==320 ? 264 : 564)) --size;
+        int w=neon::width(m.text.c_str(),size)+42;
         Rectangle r{float(x-w/2),float(y),float(w),float(size+16)};
-        DrawRectangleRounded({r.x+3,r.y+5,r.width,r.height},.95f,8,Fade(ink,opacity));
-        DrawRectangleRounded(r,.95f,8,Fade(i?gold:accent,opacity));
-        center(m.text.c_str(),x,y+8,size,Fade(ink,opacity));
+        Color tone=i ? gold : accent;
+        DrawRectangleRounded({r.x-4,r.y-4,r.width+8,r.height+8},.95f,8,Fade(tone,.25f*opacity));
+        DrawRectangleRounded(r,.95f,8,Fade(tone,opacity));
+        DrawRectangleRounded({r.x+3,r.y+3,r.width-6,r.height-6},.95f,8,Fade(ink,.93f*opacity));
+        center(m.text.c_str(),x,y+8,size,Fade(tone,opacity));
     }
 }
 
 static void drawCharge(const Bird& b, int x, int y) {
     if (b.pullTime > 0 || b.slow > 0)
-        comic::text(b.slow > 0 ? "SLOWED" : "MAGNET",x,y-53,17,b.slow > 0 ? ORANGE : SKYBLUE);
+        neon::text(b.slow > 0 ? "SLOWED" : "MAGNET",x,y-53,17,b.slow > 0 ? ORANGE : SKYBLUE);
     if (b.charge <= 0) return;
     Color color = b.charge < .35f ? SKYBLUE : (b.charge < .75f ? ORANGE : PINK);
-    comic::text(TextFormat("DRIFT  %.0f%%",100*b.charge),x,y-24,17,color);
+    neon::text(TextFormat("DRIFT  %.0f%%",100*b.charge),x,y-24,17,color);
     DrawRectangle(x,y,174,6,slate);
     float end = x+174*b.charge;
     DrawRectangle(x,y,int(174*b.charge),6,color);
@@ -384,50 +424,76 @@ static void drawCharge(const Bird& b, int x, int y) {
     }
 }
 
+// Each item has its own silhouette so it reads without relying on color.
 void drawItem(Powerup item,int x,int y) {
     Color c=itemColor(item);
-    Vector2 p{float(x),float(y)};
+    Color lit=neon::blend(c,WHITE,.6f);
+    float px=float(x), py=float(y);
+    auto v=[&](float dx,float dy) { return Vector2{px+dx,py+dy}; };
+    auto tri=[&](Vector2 a,Vector2 b,Vector2 d,Color color) { DrawTriangle(a,b,d,color); DrawTriangle(a,d,b,color); };
     switch (item) {
-    case Powerup::Shield:
-        DrawRectangle(x-12,y-13,24,17,c);
-        DrawTriangle({p.x-12,p.y+3},{p.x,p.y+16},{p.x+12,p.y+3},c);
+    case Powerup::Shield: {
+        auto crest=[&](float s,Color color) {
+            Vector2 p[]{v(-14*s,-13*s),v(0,-17*s),v(14*s,-13*s),v(12*s,5*s),v(0,17*s),v(-12*s,5*s)};
+            for(int i=0;i<6;++i) tri(v(0,0),p[i],p[(i+1)%6],color);
+        };
+        crest(1,c); crest(.68f,neon::dark); crest(.4f,lit);
         break;
+    }
     case Powerup::Boost:
-    case Powerup::Teleport:
-        for (int i : {-8,5}) {
-            float a=p.x+i;
-            DrawLineEx({a-5,p.y-11},{a+5,p.y},5,c);
-            DrawLineEx({a+5,p.y},{a-5,p.y+11},5,c);
-        }
-        if (item==Powerup::Teleport) DrawEllipseLines(x,y,19,15,c);
+        tri(v(0,-19),v(8,-6),v(-8,-6),lit);
+        DrawRectangle(x-8,y-6,16,16,c);
+        tri(v(-8,0),v(-16,13),v(-8,10),neon::pink);
+        tri(v(8,0),v(16,13),v(8,10),neon::pink);
+        tri(v(-6,11),v(6,11),v(0,21),{255,130,40,255});
+        DrawCircle(x,y-1,4,neon::dark);
         break;
     case Powerup::Dirt:
-        DrawCircle(x-8,y+4,8,c);
-        DrawCircle(x,y-4,11,c);
-        DrawCircle(x+9,y+5,7,c);
+        DrawCircle(x,y+2,11,c);
+        for(int i=0;i<7;++i) {
+            float a=i*2*PI/7+.3f;
+            DrawCircleV(v(15*std::cos(a),2+13*std::sin(a)),i%2 ? 3.f : 5.f,c);
+        }
+        DrawCircle(x-4,y-1,3,lit);
         break;
     case Powerup::Magnet:
-        DrawRing(p,7,14,0,180,24,c);
-        for (int i : {-14,7}) DrawRectangle(x+i,y-12,7,13,c);
+        DrawRing(v(0,1),7,16,0,180,24,c);
+        for (float side : {-16.f,7.f}) {
+            DrawRectangle(int(px+side),y-9,9,11,c);
+            DrawRectangle(int(px+side),y-17,9,8,WHITE);
+        }
         break;
-    case Powerup::Pulse:
-        for (int i : {5,12,19}) DrawRing(p,i-3,i,0,360,32,c);
+    case Powerup::Teleport:
+        for(int i=0;i<3;++i) DrawRing(v(0,0),7.f+i*5,10.f+i*5,i*125.f,i*125.f+250,28,i==1 ? lit : c);
+        DrawCircle(x,y,4,WHITE);
         break;
+    case Powerup::Pulse: {
+        Vector2 a[]{v(4,-19),v(-11,3),v(-1,2),v(-5,19),v(11,-5),v(1,-4)};
+        tri(a[0],a[1],a[5],c); tri(a[1],a[2],a[5],c); tri(a[2],a[4],a[5],c); tri(a[2],a[3],a[4],lit);
+        DrawRing(v(0,0),19,21,-35,35,12,c);
+        DrawRing(v(0,0),19,21,145,215,12,c);
+        break;
+    }
     default: break;
     }
 }
 
 static void powerSlot(const Bird& b,int x,int y) {
-    Color c=b.stored==Powerup::None ? muted : itemColor(b.stored);
+    bool empty=b.stored==Powerup::None;
+    Color c=empty ? Fade(muted,.55f) : itemColor(b.stored);
     Vector2 p{float(x),float(y)};
-    float pulse=b.stored==Powerup::None ? 0.f : std::max(0.f,1-b.itemAge*1.6f);
-    DrawPoly(p,8,38,22.5f,comic::cream);
-    DrawCircle(x,y,34,ink);
-    DrawRing(p,27,31+6*pulse,0,360,48,c);
-    if (pulse>0) DrawRing(p,37+10*(1-pulse),40+10*(1-pulse),0,360,48,Fade(c,pulse));
+    float pulse=empty ? 0.f : std::max(0.f,1-b.itemAge*1.6f);
+    DrawCircleV(p,39,Fade(c,empty ? .08f : .24f));
+    DrawCircleV(p,34,neon::dark);
+    DrawRing(p,28,32+6*pulse,0,360,48,c);
+    if(!empty) {
+        float spin=float(GetTime())*120;
+        for(int i=0;i<3;++i) DrawRing(p,35,38,spin+i*120,spin+i*120+55,10,c);
+    }
+    if (pulse>0) DrawRing(p,39+10*(1-pulse),42+10*(1-pulse),0,360,48,Fade(c,pulse));
     drawItem(b.stored,x,y);
-    box({p.x-63,p.y+35,126,26},ink);
-    center(itemName(b.stored),x,y+39,18,WHITE);
+    box({p.x-58,p.y+38,116,25},ink);
+    center(itemName(b.stored),x,y+41,18,empty ? muted : c);
 }
 
 static void drawMap(const RaceView& race,bool split) {
@@ -437,6 +503,7 @@ static void drawMap(const RaceView& race,bool split) {
     float x=(split ? 640 : 1280)-w-20;
     float y=115;
     box({x,y,w,h},Fade(ink,.83f));
+    for(int i=1;i<6;++i) DrawRectangle(int(x+w*.65f*i/6),int(y+4),1,int(h-8),Fade(neon::violet,.22f));
     const auto& points=track.map;
     float left=track.mapMin.x,right=track.mapMax.x;
     float top=track.mapMin.y,bottom=track.mapMax.y;
@@ -497,91 +564,99 @@ void UI::hud(const RaceView& race, float countdownLeft) const {
     const auto& b=race.bird;
     int rank=race.field.place(b, race.finish);
     int total = race.field.count + 1;
+    if (race.player && total - race.field.bots > 2) {
+        neon::panel({18,18,250,150},Fade(ink,.88f));
+        neon::text(TextFormat("P%d",race.player),40,30,52,accent);
+        neon::text(TextFormat("%d / %d",rank,total),40,90,66,rank==1 ? gold : WHITE);
+        neon::panel({470,18,340,92},Fade(ink,.88f));
+        center(clockText(race.time),640,32,58,WHITE);
+        meter(470,126,340,16,b.current.distance/race.track.length(),accent,neon::pink);
+        powerSlot(b,1190,80);
+        neon::panel({22,612,430,88},Fade(ink,.88f));
+        neon::text(b.shield ? "BOOST  +  SHIELD" : "BOOST",42,620,36,gold);
+        meter(42,666,390,24,b.energy,gold,neon::pink);
+        gauge({1160,590},108,b.speed,b.fast());
+        if (countdownLeft > 0) neon::title(TextFormat("%d",int(std::ceil(countdownLeft))),640,270,170,WHITE);
+        drawCharge(b,42,580);
+        callouts(640);
+        return;
+    }
     drawMap(race,race.player && total-race.field.bots==2);
     if (race.player && total - race.field.bots == 2) {
-        comic::panel({12,12,111,83},ink);
-        comic::panel({163,10,314,80},ink);
-        comic::panel({492,12,135,83},ink);
+        neon::panel({12,12,111,83},ink);
+        neon::panel({163,10,314,80},ink);
+        neon::panel({492,12,135,83},ink);
         DrawRectangleGradientV(0,555,640,165,Fade(ink,0),ink);
-        comic::text(TextFormat("P%d",race.player),24,24,24,accent);
-        comic::text(TextFormat("%d / %d",rank,total),24,54,30,WHITE);
-        center(clockText(race.time),320,24,24,WHITE);
-        center(race.track.name(),320,65,16,WHITE);
+        neon::text(TextFormat("P%d",race.player),28,22,28,accent);
+        neon::text(TextFormat("%d / %d",rank,total),28,54,30,rank==1 ? gold : WHITE);
+        center(clockText(race.time),320,20,28,WHITE);
+        center(race.track.name(),320,64,17,muted);
         float progress = std::min(1.f,b.current.distance/race.track.length());
-        DrawRectangle(194,54,252,5,slate);
-        DrawRectangle(194,54,int(252*progress),5,accent);
-        comic::text("LAP 1/1",508,25,21,WHITE);
-        comic::text(b.assist ? "ASSIST ON" : "ASSIST OFF",508,59,15,muted);
-        comic::text(TextFormat("BOOST  %.0f%%",100*b.energy),24,630,18,accent);
-        DrawRectangle(24,661,195,11,slate);
-        DrawRectangle(24,661,int(195*b.energy),11,accent);
-        DrawRectangle(24,676,int(195*b.draft),3,SKYBLUE);
+        meter(194,53,252,8,progress,accent,neon::pink);
+        neon::text("LAP 1/1",510,24,22,WHITE);
+        neon::text(b.assist ? "ASSIST ON" : "ASSIST OFF",510,58,16,b.assist ? accent : muted);
+        neon::text(TextFormat("BOOST  %.0f%%",100*b.energy),24,632,19,gold);
+        meter(24,658,200,14,b.energy,gold,neon::pink);
+        meter(24,678,200,5,b.draft,accent,accent);
         powerSlot(b,320,643);
         if (b.shield) center("SHIELD ACTIVE",320,575,18,SKYBLUE);
-        italic(TextFormat("%.0f",b.speed*3.6),608,618,46,WHITE,1);
-        italic("KM/H",608,668,16,accent,1);
+        gauge({572,646},54,b.speed,b.fast());
         if (countdownLeft > 0) center(TextFormat("%d",int(std::ceil(countdownLeft))),320,282,104,accent);
         drawCharge(b,24,603);
         callouts(320);
         return;
     }
-    comic::panel({17,13,250,86},ink);
-    comic::panel({468,12,344,77},ink);
-    comic::panel({1087,13,167,80},ink);
-    comic::panel({23,632,295,62},ink);
-    comic::panel({1059,608,193,86},ink);
-    comic::checks(1027,643,4,10);
-    DrawRectangleGradientV(0,570,1280,150,Fade(ink,0),Fade(ink,.28f));
-    if (race.player) comic::text(TextFormat("P%d",race.player),181,23,28,accent);
-    comic::text("LAP 1/1",173,race.player ? 58 : 35,17,WHITE);
+    neon::panel({17,13,250,86},Fade(ink,.86f));
+    neon::panel({468,12,344,77},Fade(ink,.86f));
+    neon::panel({1087,13,167,80},Fade(ink,.86f));
+    neon::panel({23,628,300,68},Fade(ink,.86f));
+    DrawRectangleGradientV(0,590,1280,130,Fade(ink,0),Fade(ink,.34f));
+    if (race.player) neon::text(TextFormat("P%d",race.player),181,23,28,accent);
+    neon::text("LAP 1/1",173,race.player ? 58 : 35,18,WHITE);
     powerSlot(b,330,47);
-    comic::text("PLACE",44,22,15,accent);
-    italic(TextFormat("%d",rank),44,38,52,WHITE);
-    italic(TextFormat("/ %d", race.field.count+1),rank>=10 ? 108 : 81,67,17,WHITE);
-    italic(clockText(race.time),640,24,19,WHITE,.5f);
-    italic(race.track.name(),640,62,16,WHITE,.5f);
-    DrawRectangle(498,49,284,5,slate);
-    DrawRectangle(498,49,int(284*std::min(1.f,b.current.distance/race.track.length())),5,accent);
+    neon::text("PLACE",44,20,17,accent);
+    italic(TextFormat("%d",rank),44,36,54,rank==1 ? gold : WHITE);
+    italic(TextFormat("/ %d", race.field.count+1),rank>=10 ? 108 : 81,66,19,muted);
+    italic(clockText(race.time),640,19,25,WHITE,.5f);
+    italic(race.track.name(),640,62,17,muted,.5f);
+    meter(498,48,284,8,b.current.distance/race.track.length(),accent,neon::pink);
     for(int i=0;i<race.field.count;++i) {
         const auto& r=race.field.racers[i];
         float u=std::clamp(r.bird->current.distance/race.track.length(),0.f,1.f);
-        DrawCircle(498+int(284*u),51,2.7f,r.color);
+        DrawCircle(498+int(284*u),52,3,r.color);
     }
-    for(int i=0;i<3;++i) DrawCircle(1125+i*34,42,14,Fade(ink,.75f));
+    for(int i=0;i<3;++i) DrawCircle(1125+i*34,42,14,Fade(neon::surface,.9f));
     DrawRectangle(1120,37,3,10,WHITE);
     DrawRectangle(1127,37,3,10,WHITE);
     DrawCircleLines(1159,42,6,b.assist?accent:GRAY);
     DrawCircle(1159,42,2,b.assist?accent:GRAY);
-    DrawRing({1193,42},5,7,0,360*(1-b.cooldown/config::physics.dashCooldown),24,WHITE);
-    italic(b.assist?"ASSIST ON":"ASSIST OFF",1206,65,13,b.assist?accent:WHITE,1);
+    DrawRing({1193,42},5,8,0,360*(1-b.cooldown/config::physics.dashCooldown),24,b.cooldown>0 ? gold : accent);
+    italic(b.assist?"ASSIST ON":"ASSIST OFF",1206,65,15,b.assist?accent:muted,1);
 
-    if(b.shield) comic::text("SHIELD",206,640,16,WHITE);
-    comic::text("BOOST",48,640,17,gold);
-    DrawRectangle(48,664,240,8,slate);
-    for(int i=0;i<10;++i) {
-        float f=std::clamp(b.energy*10-i,0.f,1.f);
-        if(f>0) DrawRectanglePro({48.f+24*i,664,22*f,7},{},0,accent);
-    }
-    if(b.draft>0) DrawRectangle(48,676,int(240*b.draft),3,SKYBLUE);
-    italic(TextFormat("%.0f",b.speed*3.6),1227,615,52,b.boosting?accent:WHITE,1);
-    italic("KM/H",1227,670,14,accent,1);
-    italic(TextFormat("%.0f m",std::max(0.f,race.track.length()-b.current.distance)),640,654,14,WHITE,.5f);
+    neon::text("BOOST",45,635,19,gold);
+    neon::text(TextFormat("%.0f%%",100*b.energy),252,635,19,WHITE);
+    if(b.shield) neon::text("SHIELD",140,635,19,SKYBLUE);
+    meter(45,663,255,15,b.energy,gold,neon::pink);
+    for(int i=1;i<10;++i) DrawRectangle(45+int(25.5f*i),663,2,15,Fade(neon::dark,.6f));
+    if(b.draft>0) meter(45,683,255,5,b.draft,accent,accent);
+    gauge({1180,620},76,b.speed,b.fast());
+    italic(TextFormat("%.0f m to go",std::max(0.f,race.track.length()-b.current.distance)),640,668,18,WHITE,.5f);
     if (countdownLeft > 0) {
         const char* digit = TextFormat("%d",static_cast<int>(std::ceil(countdownLeft)));
-        DrawCircle(640,340,86,Fade(ink,.82f));
-        center(digit,640,285,110,accent);
+        DrawCircle(640,340,88,Fade(ink,.85f));
+        DrawRing({640,340},82,92,-90,-90+360*(countdownLeft-std::floor(countdownLeft-.0001f)),64,accent);
+        neon::title(digit,640,281,110,WHITE);
     }
     drawCharge(b,49,595);
     callouts(640);
 }
 
 void UI::pause() const {
-    DrawRectangle(0,0,1280,720,Fade(ink,.70f));
-    comic::panel({361,76,558,566},panel);
-    comic::checks(412,104,5,12);
-    comic::checks(808,104,5,12);
-
-    comic::title("PAUSED",640,95,50,accent);
+    DrawRectangle(0,0,1280,720,Fade(neon::dark,.74f));
+    neon::panel({361,76,558,566},Fade(panel,.97f));
+    neon::accents(392,108,6,14);
+    neon::accents(804,108,6,14);
+    neon::title("PAUSED",640,98,52,WHITE);
     const char* labels[]{"RESUME","RESTART","MASTER","SFX","MUSIC","QUIT TO MENU"};
     for (int i = 0; i < 6; ++i) {
         Rectangle r = row(i);
@@ -592,11 +667,11 @@ void UI::pause() const {
         box(r,focus == i ? slate : ink);
         int y = static_cast<int>(r.y)+31;
         float v = i == 4 ? music : volume[i-2];
-        comic::text(labels[i],430,y-10,20,WHITE);
-        DrawRectangle(608,y-3,190,6,muted);
-        DrawRectangle(608,y-3,static_cast<int>(190*v),6,accent);
-        DrawCircle(608+static_cast<int>(190*v),y,9,accent);
-        comic::text(TextFormat("%.0f",v*100),816,y-10,19,WHITE);
+        neon::text(labels[i],430,y-10,20,WHITE);
+        meter(608,float(y-4),190,9,v,accent,neon::pink);
+        DrawCircle(608+static_cast<int>(190*v),y,11,WHITE);
+        DrawCircle(608+static_cast<int>(190*v),y,6,neon::pink);
+        neon::text(TextFormat("%.0f",v*100),816,y-10,19,WHITE);
     }
     center("ARROWS   Adjust     ENTER   Select     ESC   Resume",640,593,16,muted);
 }
@@ -616,15 +691,21 @@ void UI::results(const RaceView& race) const {
     std::stable_sort(rows.begin(),rows.end(),[](const Row& a, const Row& b) {
         return a.time > 0 && (b.time == 0 || a.time < b.time);
     });
-    DrawRectangle(0,0,1280,720,Fade(ink,.65f));
-    comic::panel({267,78,746,454},ink);
-    comic::checks(304,125,7,12);
-    comic::checks(892,125,7,12);
+    DrawRectangle(0,0,1280,720,Fade(neon::dark,.7f));
+    neon::panel({267,78,746,454},Fade(ink,.96f));
+    neon::accents(300,120,6,13);
+    neon::accents(912,120,6,13);
+    for(int i=0;i<60;++i) {
+        float t=float(GetTime())*(.09f+.01f*(i%5))+i*.137f;
+        float cx=std::fmod(i*211.f,1280.f)+18*std::sin(t*9+i);
+        Color c=i%3==0 ? gold : i%3==1 ? accent : neon::pink;
+        DrawRectanglePro({cx,std::fmod(t,1.f)*760-20,7,13},{3,6},t*900,Fade(c,.75f));
+    }
 
     box({683,216,301,301},panel);
     int rank = 1;
     for (auto& row : rows) if (row.time && row.time < race.time) ++rank;
-    comic::title(TextFormat("%s   %s",labels[race.player],places[rank-1]),640,99,42,accent);
+    neon::title(TextFormat("%s   %s",labels[race.player],places[rank-1]),640,99,42,accent);
     if (race.player) center("TAB / RB    Switch player",640,641,18,muted);
     center(race.track.name(),640,155,21,muted);
 
@@ -632,25 +713,26 @@ void UI::results(const RaceView& race) const {
     for (int i = 0; i < int(rows.size()); ++i) {
         int y = 223+i*std::min(46,260/std::max(1,int(rows.size())-1));
         const auto& r = rows[i];
+        if (r.player) DrawRectangleRounded({350,float(y-12),310,24},.6f,6,Fade(accent,.16f));
         if (i < 3) DrawCircle(370,y,12,medal[i]);
         center(TextFormat("%d",i+1),370,y-9,18,i < 3 ? ink : muted);
-        comic::text(r.name,398,y-10,20,r.player ? accent : WHITE);
+        neon::text(r.name,398,y-10,20,r.player ? accent : WHITE);
         const char* time = r.time ? clockText(r.time) : "...";
-        if (r.estimate) comic::text("~",532,y-10,18,muted);
-        comic::text(time,550,y-10,19,r.player ? accent : muted);
+        if (r.estimate) neon::text("~",532,y-10,18,muted);
+        neon::text(time,550,y-10,19,r.player ? accent : muted);
     }
     if (std::any_of(rows.begin(),rows.end(),[](const Row& row){ return row.estimate; }))
-        comic::text("~ Estimated finish",350,501,16,muted);
+        neon::text("~ Estimated finish",350,501,16,muted);
     const auto& s = race.bird.score;
-    comic::text("FINISH TIME",710,225,17,muted);
-    comic::text(clockText(race.time),710,248,31,WHITE);
-    comic::text("TOP SPEED",710,292,17,muted);
-    comic::text(TextFormat("%.1f km/h",race.topSpeed*3.6),710,316,29,accent);
-    comic::text(TextFormat("RINGS HIT    %d / %d",s.centers+s.clips,s.centers+s.clips+s.misses),710,372,19,gold);
-    comic::text(TextFormat("Center    %d",s.centers),710,405,19,WHITE);
-    comic::text(TextFormat("Clipped   %d",s.clips),710,434,19,WHITE);
-    comic::text(TextFormat("Missed    %d",s.misses),710,463,19,WHITE);
-    comic::text(TextFormat("%.1f%%     Best x%d",s.accuracy(),s.best),710,497,18,muted);
+    neon::text("FINISH TIME",710,225,17,muted);
+    neon::text(clockText(race.time),710,248,31,WHITE);
+    neon::text("TOP SPEED",710,292,17,muted);
+    neon::text(TextFormat("%.1f km/h",race.topSpeed*3.6),710,316,29,accent);
+    neon::text(TextFormat("RINGS HIT    %d / %d",s.centers+s.clips,s.centers+s.clips+s.misses),710,372,19,gold);
+    neon::text(TextFormat("Center    %d",s.centers),710,405,19,WHITE);
+    neon::text(TextFormat("Clipped   %d",s.clips),710,434,19,WHITE);
+    neon::text(TextFormat("Missed    %d",s.misses),710,463,19,WHITE);
+    neon::text(TextFormat("%.1f%%     Best x%d",s.accuracy(),s.best),710,497,18,muted);
     bool won = record == (race.player ? race.player-1 : 0);
     center(TextFormat("%s    %.3f s",won ? "NEW BEST" : "BEST",best[race.track.id()]),640,182,17,gold);
     if (!cup) {
@@ -671,30 +753,30 @@ void UI::debug(const RaceView& race, double dt, int steps) const {
     bool split=race.player && race.field.count-race.field.bots==1;
     if (split) {
         box({12,379,185,137},ink);
-        comic::text(TextFormat("%d FPS   %.1f ms",GetFPS(),dt*1000),24,390,15,accent);
-        comic::text(TextFormat("%d steps   %.1f m/s",steps,b.speed),24,414,15,WHITE);
-        comic::text(TextFormat("%.0f m   %.1f%%",distance,100*distance/race.track.length()),24,438,15,WHITE);
-        comic::text(TextFormat("Rings %.1f%%",b.score.accuracy()),24,462,15,WHITE);
-        comic::text(TextFormat("Particles %d",race.particles),24,486,15,WHITE);
+        neon::text(TextFormat("%d FPS   %.1f ms",GetFPS(),dt*1000),24,390,15,accent);
+        neon::text(TextFormat("%d steps   %.1f m/s",steps,b.speed),24,414,15,WHITE);
+        neon::text(TextFormat("%.0f m   %.1f%%",distance,100*distance/race.track.length()),24,438,15,WHITE);
+        neon::text(TextFormat("Rings %.1f%%",b.score.accuracy()),24,462,15,WHITE);
+        neon::text(TextFormat("Particles %d",race.particles),24,486,15,WHITE);
         if (race.field.bots) {
             box({464,378,161,181},ink);
-            comic::text("AI SPEED",476,388,15,accent);
+            neon::text("AI SPEED",476,388,15,accent);
             for (int i=0; i<race.field.bots; ++i) {
                 const auto& r=race.field.racers[i];
-                comic::text(TextFormat("%s   %+.2f%%",r.name,100*(r.correction-1)),476,411+20*i,15,r.color);
+                neon::text(TextFormat("%s   %+.2f%%",r.name,100*(r.correction-1)),476,411+20*i,15,r.color);
             }
         }
         return;
     }
     constexpr int y=191;
     box({14,float(y),310,325},Fade(ink,.94f));
-    comic::text(TextFormat("%d FPS   %.2f ms   %d steps",GetFPS(),dt*1000,steps),30,y+13,17,accent);
-    comic::text(TextFormat("%.1f m   %.1f%%",distance,100*distance/race.track.length()),30,y+40,17,WHITE);
-    comic::text(TextFormat("%.2f m/s   Rings %.1f%%",b.speed,b.score.accuracy()),30,y+67,17,WHITE);
-    comic::text(TextFormat("Assist %s   Particles %d",b.assist ? "ON" : "OFF",race.particles),30,y+94,17,WHITE);
-    comic::text("AI SPEED CORRECTION",30,y+127,16,muted);
+    neon::text(TextFormat("%d FPS   %.2f ms   %d steps",GetFPS(),dt*1000,steps),30,y+13,17,accent);
+    neon::text(TextFormat("%.1f m   %.1f%%",distance,100*distance/race.track.length()),30,y+40,17,WHITE);
+    neon::text(TextFormat("%.2f m/s   Rings %.1f%%",b.speed,b.score.accuracy()),30,y+67,17,WHITE);
+    neon::text(TextFormat("Assist %s   Particles %d",b.assist ? "ON" : "OFF",race.particles),30,y+94,17,WHITE);
+    neon::text("AI SPEED CORRECTION",30,y+127,16,muted);
     for (int i = 0; i < race.field.bots; ++i) {
         const auto& r = race.field.racers[i];
-        comic::text(TextFormat("%s   %+.2f%%",r.name,100*(r.correction-1)),30,y+155+23*i,17,r.color);
+        neon::text(TextFormat("%s   %+.2f%%",r.name,100*(r.correction-1)),30,y+155+23*i,17,r.color);
     }
 }

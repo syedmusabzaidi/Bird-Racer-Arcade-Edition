@@ -1,7 +1,7 @@
 // This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
 #include "Game.hpp"
 #include "Roster.hpp"
-#include "Comic.hpp"
+#include "Theme.hpp"
 #include "Credits.hpp"
 #include <cstdio>
 #include <string_view>
@@ -182,16 +182,16 @@ int main(int argc,char** argv) {
         std::puts("Menu OK");
     }
     {
-        comic::open();
-        assert(comic::font.texture.id && comic::font.texture.id!=GetFontDefault().texture.id);
+        neon::open();
+        assert(neon::font.texture.id && neon::font.texture.id!=GetFontDefault().texture.id);
         for (const auto& bird : birds) {
-            assert(comic::width(bird.name,21)<110);
-            assert(comic::width(bird.perk,19)<354);
-            assert(comic::width(bird.flaw,19)<354);
+            assert(neon::width(bird.name,21)<110);
+            assert(neon::width(bird.perk,19)<354);
+            assert(neon::width(bird.flaw,19)<354);
         }
         bool heading=true;
         for (const char* line : credits) {
-            assert(comic::width(line,heading ? 31 : 21)<870);
+            assert(neon::width(line,heading ? 31 : 21)<870);
             heading=!*line;
         }
         Audio audio;
@@ -330,6 +330,6 @@ int main(int argc,char** argv) {
             std::printf("%s: %.2fs, %d rings evaluated, player and all five rivals finished\n",track.name(),finish,total);
         }
     }
-    comic::close();
+    neon::close();
     CloseWindow();
 }

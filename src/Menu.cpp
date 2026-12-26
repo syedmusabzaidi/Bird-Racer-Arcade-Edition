@@ -1,5 +1,5 @@
 // This game is made by Sakhi, Ayaan Imran and Kashan. | MIT License
-#include "Comic.hpp"
+#include "Theme.hpp"
 #include "Game.hpp"
 #include "Credits.hpp"
 #include <algorithm>
@@ -7,11 +7,11 @@
 #include <iterator>
 
 namespace {
-constexpr Color ink=comic::purple, accent=comic::orange, muted=comic::cream;
+constexpr Color ink=neon::night, accent=neon::cyan, muted=neon::mist;
 constexpr Rectangle backBox{60,630,180,52};
 
 void center(const char* line, int y, int size, Color color) {
-    comic::text(line, 640 - comic::width(line, size)/2, y, size, color);
+    neon::text(line, 640 - neon::width(line, size)/2, y, size, color);
 }
 
 bool over(Rectangle box) {
@@ -67,12 +67,12 @@ void Game::settings() {
     if (horizontal()<0 || IsKeyPressedRepeat(KEY_LEFT) || IsKeyPressedRepeat(KEY_A)) dx = -1;
     if (horizontal()>0 || IsKeyPressedRepeat(KEY_RIGHT) || IsKeyPressedRepeat(KEY_D)) dx = 1;
     if (active && slider < 0) cursor = (cursor + dy + rows) % rows;
-    comic::paper(640,80);
-    comic::panel({184,75,912,556},ink);
-    comic::title("SETTINGS",640,12,48,accent);
-    comic::checks(220,35,12,12);
-    comic::checks(916,35,12,12);
-    constexpr Color slate=comic::plum;
+    neon::paper(640,80);
+    neon::panel({184,75,912,556},ink);
+    neon::title("SETTINGS",640,12,50,WHITE);
+    neon::accents(220,35,12,12);
+    neon::accents(916,35,12,12);
+    constexpr Color slate=neon::surface;
     for (int i=0; i<rows; ++i) {
         int y = 99 + i*36;
         Rectangle row{210,float(y-17),860,35};
@@ -83,11 +83,11 @@ void Game::settings() {
         }
         bool on = cursor == i;
         Color color = on ? accent : muted;
-        DrawRectangleRounded(row,.9f,8,on ? slate : ink);
-        if(on) DrawCircle(221,y,6,accent);
-        comic::text(labels[i],235,y-11,23,on ? accent : WHITE);
+        DrawRectangleRounded(row,.5f,8,on ? Color{52,66,128,255} : i%2 ? Fade(slate,.28f) : Fade(slate,.12f));
+        if(on) DrawRectangleRounded({214,float(y-11),6,22},1,4,neon::pink);
+        neon::text(labels[i],235,y-11,23,on ? accent : WHITE);
         if (i==11) {
-            comic::text("Edit bindings",530,y-10,20,color);
+            neon::text("Edit bindings",530,y-10,20,color);
             if (active && on && (ui.pad.accept || menuEnter() || (click && hit))) {
                 binding=true;
                 ui.pad.reset();
@@ -99,10 +99,11 @@ void Game::settings() {
             else if (active && on) scene.baseFov+=dx;
             scene.baseFov=std::clamp(std::round(scene.baseFov),45.f,90.f);
             int w=int((scene.baseFov-45)*426/45);
-            DrawRectangle(530,y-3,426,6,muted);
-            DrawRectangle(530,y-3,w,6,color);
-            DrawCircle(530+w,y,9,WHITE);
-            comic::text(TextFormat("%.0f",scene.baseFov),978,y-10,20,WHITE);
+            DrawRectangleRounded({530,float(y-4),426,8},1,6,neon::dark);
+            DrawRectangleGradientH(530,y-4,w,8,accent,neon::pink);
+            DrawCircle(530+w,y,11,WHITE);
+            DrawCircle(530+w,y,5,neon::pink);
+            neon::text(TextFormat("%.0f",scene.baseFov),978,y-10,20,WHITE);
             continue;
         }
         if (i<4) {
@@ -115,10 +116,11 @@ void Game::settings() {
                 audio.setLevels(ui.volume[0],ui.volume[1]);
                 if (slider<0 || click) audio.play(Cue::Click);
             }
-            DrawRectangle(530,y-3,426,6,Fade(WHITE,.25f));
-            DrawRectangle(530,y-3,int(426*value),6,color);
-            DrawCircle(530+int(426*value),y,9,WHITE);
-            comic::text(TextFormat("%.0f%%",100*value),978,y-10,20,WHITE);
+            DrawRectangleRounded({530,float(y-4),426,8},1,6,neon::dark);
+            DrawRectangleGradientH(530,y-4,int(426*value),8,accent,neon::pink);
+            DrawCircle(530+int(426*value),y,11,WHITE);
+            DrawCircle(530+int(426*value),y,5,neon::pink);
+            neon::text(TextFormat("%.0f%%",100*value),978,y-10,20,WHITE);
             continue;
         }
         bool high = i==4 ? fullscreen : i==5 ? fps==60 : i==6 ? scene.aa :
@@ -152,7 +154,7 @@ void Game::settings() {
                                i==12 ? (j ? "High" : "Balanced") : i==5 ? (j ? "60 FPS" : "30 FPS") :
                                j ? (i==6 ? "4x" : "On") : "Off";
             DrawRectangleRounded({float(x),float(y-14),208,28},1.f,6,selected ? color : Fade(WHITE,.09f));
-            comic::text(text,x+104-comic::width(text,18)/2,y-9,18,selected ? ink : WHITE);
+            neon::text(text,x+104-neon::width(text,18)/2,y-9,18,selected ? ink : WHITE);
         }
     }
     center("Left / Right   Adjust      Enter / A   Toggle      F11   Fullscreen",643,18,muted);
@@ -173,58 +175,53 @@ void Game::menu(float dt) {
         return;
     }
     if(state==Screen::HOME) background(dt);
-    else comic::paper(640,355);
+    else neon::paper(640,355);
     if (state == Screen::MODE_SELECT) modes(active);
     else if (state == Screen::SETTINGS) settings();
     else if (state == Screen::CREDITS) {
-        comic::panel({199,98,882,495},ink);
-        comic::title("CREDITS",640,18,61,accent);
-        comic::checks(238,48,12,13);
-        comic::checks(886,48,12,13);
+        neon::panel({199,98,882,495},ink);
+        neon::title("CREDITS",640,18,60,WHITE);
+        neon::accents(238,48,12,13);
+        neon::accents(886,48,12,13);
         scroll += dt*37;
-        if (scroll > 720 + 44*std::size(credits)) scroll = 0;
+        if (scroll > 180 + 44*std::size(credits)) scroll = -420;
         BeginScissorMode(203,112,874,467);
         for (int i = 0; i < int(std::size(credits)); ++i) {
             bool title = i == 0 || credits[i-1][0] == 0;
-            center(credits[i],int(167-scroll)+44*i,title ? 31 : 21,title ? accent : WHITE);
+            center(credits[i],int(170-scroll)+44*i,title ? 31 : 21,title ? accent : WHITE);
         }
         EndScissorMode();
     } else {
         const char* options[]{"PLAY","SETTINGS","CREDITS","QUIT"};
         int n = 4;
-        for(int i=0;i<16;++i) {
-            float a=i*PI/8;
-            DrawTriangle({640,140},{640+680*std::cos(a+.16f),140+420*std::sin(a+.16f)},
-                         {640+680*std::cos(a),140+420*std::sin(a)},Fade(accent,.24f));
-        }
-        comic::checks(286,110,10,15);
-        comic::checks(844,110,10,15);
-        comic::title("BIRD",640,18,104,comic::cream);
-        comic::title("RACER",640,104,122,accent);
+        DrawRectangleGradientH(0,0,720,720,Fade(neon::dark,.9f),Fade(neon::dark,0));
+        neon::accents(78,42,10,16);
+        neon::title("BIRD",252,66,112,WHITE);
+        neon::title("RACER",252,162,124,accent);
+        neon::text("NEON  GRAND  PRIX",82,285,27,neon::gold);
         bool escape = active && (IsKeyPressed(KEY_ESCAPE) || ui.pad.back);
         if (escape) cursor = 3;
         int old = cursor;
         if (active && !escape) cursor = (cursor + (ui.pad.y ? ui.pad.y : move()) + n) % n;
         bool select = active && (menuEnter() || ui.pad.accept);
+        const char* notes[]{"Race bots and friends","Sound, video and controls","The team behind the game","Save and close"};
         for (int i = 0; i < n; ++i) {
-            Rectangle box{452,266.f+78*i,376,58};
+            Rectangle box{80,328.f+78*i,420,62};
             if (active && !escape && over(box) && (moved() || click)) {
                 cursor = i;
                 if (click) select = true;
             }
             bool on = cursor == i;
-            if(on) {
-                float extra=14+4*std::sin(clock*6);
-                box.x-=extra;
-                box.width+=2*extra;
-            }
-            comic::panel(box,on ? accent : ink,on);
-            center(options[i],int(box.y)+12,34,on ? ink : WHITE);
+            if(on) box.width+=26+4*std::sin(clock*5);
+            neon::panel(box,on ? accent : Fade(ink,.88f),on);
+            int y=int(box.y);
+            neon::text(TextFormat("0%d",i+1),104,y+20,21,on ? ink : accent);
+            neon::text(options[i],154,y+5,33,on ? ink : WHITE);
+            neon::text(notes[i],154,y+38,17,on ? ink : muted);
         }
         if (cursor != old) audio.play(Cue::Hover);
-        center("W / S   Navigate      Enter / A   Select",613,18,muted);
-        comic::panel({290,651,700,44},ink);
-        center("This game is made by Sakhi, Ayaan Imran and Kashan.",662,22,WHITE);
+        neon::text("W / S   Navigate      Enter / A   Select",82,645,18,muted);
+        neon::text("This game is made by Sakhi, Ayaan Imran and Kashan.",82,680,21,WHITE);
         if (select && !escape) {
             if (cursor == 3) { quit = true; return; }
             Screen pages[]{Screen::MODE_SELECT,Screen::SETTINGS,Screen::CREDITS};
@@ -232,15 +229,16 @@ void Game::menu(float dt) {
         }
     }
     if (state != Screen::HOME) {
-        comic::panel(backBox,over(backBox)?accent:ink);
-        comic::text("ESC   Back",84,645,21,over(backBox) ? ink : WHITE);
+        neon::panel(backBox,over(backBox)?accent:ink);
+        neon::text("ESC   Back",84,645,21,over(backBox) ? ink : WHITE);
     }
 }
 
 void Game::modes(bool active) {
     const char* titles[]{"1 Player + Bots","2 Players Split-Screen",
                          "2 Players Split-Screen + Bots","3 Players + Bots","4 Players + Bots","Time Trial","Championship"};
-    comic::title("RACE MODE",640,18,52,accent);
+    neon::title("RACE MODE",640,16,54,WHITE);
+    const char* badges[]{"1P","2P","2P+","3P","4P","TT","CUP"};
     center("W / S    Navigate      ENTER / A    Select",86,17,muted);
     bool click = active && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     bool select = active && (menuEnter() || ui.pad.accept);
@@ -253,8 +251,10 @@ void Game::modes(bool active) {
             if (click) select = true;
         }
         bool on = cursor == i;
-        comic::panel(row,on ? accent : ink,on);
-        comic::text(titles[i],95,int(row.y)+10,21,on ? ink : WHITE);
+        neon::panel(row,on ? accent : ink,on);
+        DrawRectangleRounded({88,row.y+8,52,27},.5f,6,on ? ink : Fade(neon::violet,.55f));
+        neon::middle(badges[i],114,int(row.y)+11,19,WHITE);
+        neon::text(titles[i],156,int(row.y)+9,23,on ? ink : WHITE);
     }
     if (cursor != old) audio.play(Cue::Hover);
     Rectangle minus{348,531,54,49}, plus{507,531,54,49};
@@ -266,23 +266,23 @@ void Game::modes(bool active) {
             audio.play(Cue::Click);
         }
         DrawRectangleRounded({64,525,505,61},.2f,8,ink);
-        comic::text("BOTS",84,545,22,accent);
-        comic::text("Left / Right",173,548,17,muted);
+        neon::text("BOTS",84,545,22,accent);
+        neon::text("Left / Right",173,548,17,muted);
         for (auto r : {minus,plus}) DrawRectangleRounded(r,.2f,8,over(r) ? accent : muted);
-        comic::text("-",367,542,26,ink);
-        comic::text("+",525,542,26,ink);
-        comic::text(TextFormat("%d",bots),447,542,26,WHITE);
-    } else comic::text(cursor==5 ? "Solo    /    Best ghost" : "Head-to-head    /    No bots",70,548,21,accent);
-    comic::panel({604,135,620,450},comic::plum);
-    comic::text("CONTROLS    /    AUTO THROTTLE",640,150,24,accent);
+        neon::text("-",367,542,26,ink);
+        neon::text("+",525,542,26,ink);
+        neon::text(TextFormat("%d",bots),447,542,26,WHITE);
+    } else neon::text(cursor==5 ? "Solo    /    Best ghost" : "Head-to-head    /    No bots",70,548,21,accent);
+    neon::panel({604,135,620,450},neon::surface);
+    neon::text("CONTROLS    /    AUTO THROTTLE",640,150,24,accent);
     keyTable(638,200);
     int pads = 0;
     for (int i=0;i<4;++i) pads+=IsGamepadAvailable(i);
     bool ready = cursor>=5 || cursor < 3 || pads >= cursor-2;
     const char* hint = cursor>=5 ? "Solo    /    Keyboard or first pad" : cursor < 3 ? "First pad: P1    /    Second pad: P2" :
                        "First pad: P3    /    Second pad: P4";
-    comic::text(ready ? hint : "Connect another gamepad to start",628,537,19,ready ? muted : YELLOW);
-    if (panelError) comic::text("Split-screen unavailable. Try solo or restart the game.",605,625,19,YELLOW);
+    neon::text(ready ? hint : "Connect another gamepad to start",628,537,19,ready ? muted : YELLOW);
+    if (panelError) neon::text("Split-screen unavailable. Try solo or restart the game.",605,625,19,YELLOW);
     if (select && ready) {
         panelError = false;
         mode = cursor;
@@ -328,20 +328,21 @@ void Game::keyTable(int x,int y) {
     const char* names[]{"Left","Right","Powerup","Boost",
                         "Brake / drift","Dash left","Dash right","Assist"};
     const char* pad[]{"Stick X","Stick X","X","A","LT","LB","RB","Y"};
-    DrawRectangle(x,y,548,287,Fade(ink,.92f));
-    comic::text("Action",x+12,y+6,18,accent);
-    comic::text("P1",x+196,y+6,18,accent);
-    comic::text("P2",x+311,y+6,18,accent);
-    comic::text("Pad",x+428,y+6,18,accent);
+    neon::panel({float(x),float(y),548,287},Fade(ink,.94f));
+    DrawRectangle(x+10,y+29,528,2,Fade(accent,.6f));
+    neon::text("Action",x+12,y+6,18,accent);
+    neon::text("P1",x+196,y+6,18,accent);
+    neon::text("P2",x+311,y+6,18,accent);
+    neon::text("Pad",x+428,y+6,18,accent);
     for (int i=0;i<8;++i) {
         int top=y+33+i*30;
-        comic::text(names[i],x+12,top,20,muted);
-        comic::text(pad[i],x+428,top,20,WHITE);
+        neon::text(names[i],x+12,top,20,muted);
+        neon::text(pad[i],x+428,top,20,WHITE);
         for (int j=0;j<2;++j) {
             bool on=binding && i==keyRow && j==keyPlayer;
             int left=x+196+j*115;
             if (on) DrawRectangle(left-6,top-3,104,24,accent);
-            comic::text(on && listening ? "..." : keys.label(i+2+(i>=5)+j*11).c_str(),left,top,20,on ? ink : WHITE);
+            neon::text(on && listening ? "..." : keys.label(i+2+(i>=5)+j*11).c_str(),left,top,20,on ? ink : WHITE);
         }
     }
 }
@@ -349,7 +350,8 @@ void Game::keyTable(int x,int y) {
 void Game::hints(int player) const {
     int width=count==2 ? 640 : 1280;
     int size=count==2 ? 15 : 21;
-    int top=count==2 ? 309 : statsVisible() ? 240 : 320;
+    // Kept low so it never covers the road ahead.
+    int top=count==2 ? 520 : 600;
     bool pad=players[player].pad>=0;
     int offset=player*11;
     auto key=[&](int i) { return keys.label(offset+i); };
@@ -362,18 +364,18 @@ void Game::hints(int player) const {
         first="Left stick   Drive       LT   Brake       X   Item";
         second="A   Boost       LB/RB   Dash       Y   Assist";
     }
-    int limit=statsVisible() ? 558 : width-40;
-    while (comic::width(first.c_str(),size)>limit || comic::width(second.c_str(),size)>limit) --size;
-    int span=std::max(comic::width(first.c_str(),size),comic::width(second.c_str(),size))+32;
-    comic::panel({float((width-span)/2),float(top-7),float(span),float(2*size+22)},ink);
-    comic::text(first.c_str(),(width-comic::width(first.c_str(),size))/2,top,size,accent);
-    comic::text(second.c_str(),(width-comic::width(second.c_str(),size))/2,top+size+7,size,WHITE);
+    int limit=width==640 ? 600 : 720;
+    while (neon::width(first.c_str(),size)>limit || neon::width(second.c_str(),size)>limit) --size;
+    int span=std::max(neon::width(first.c_str(),size),neon::width(second.c_str(),size))+32;
+    neon::panel({float((width-span)/2),float(top-7),float(span),float(2*size+22)},ink);
+    neon::text(first.c_str(),(width-neon::width(first.c_str(),size))/2,top,size,accent);
+    neon::text(second.c_str(),(width-neon::width(second.c_str(),size))/2,top+size+7,size,WHITE);
 }
 
 void Game::keyMenu() {
-    comic::paper(640,300);
-    comic::panel({340,142,600,326},comic::plum);
-    comic::title("KEYBOARD",640,54,54,accent);
+    neon::paper(640,300);
+    neon::panel({340,142,600,326},neon::surface);
+    neon::title("KEYBOARD",640,54,54,WHITE);
     bool click=IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     bool back=ui.pad.back || IsKeyPressed(KEY_ESCAPE) || (click && over(backBox));
     if (back) {
@@ -403,5 +405,6 @@ void Game::keyMenu() {
     keyTable(366,160);
     center(listening ? "Press a key    /    Esc cancels" : "Arrows to choose    /    Enter or click to rebind",540,22,WHITE);
     center("Used keys swap places. P is reserved for pause.",584,19,muted);
-    comic::text("Esc    Back",60,640,23,WHITE);
+    neon::panel(backBox,over(backBox)?accent:ink);
+    neon::text("ESC   Back",84,645,21,over(backBox) ? ink : WHITE);
 }
